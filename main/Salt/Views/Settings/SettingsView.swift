@@ -15,6 +15,8 @@ struct SettingsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
+    @EnvironmentObject var mediaArchive: MediaArchiveStore
+    @EnvironmentObject var mediaPlayer: MediaPlayerManager
     @Environment(\.colorScheme) var colorScheme
     @AppStorage("appColor") private var appColor = AppColor.monochrome
     @AppStorage("appFont") private var appFont = AppFont.rounded
@@ -123,6 +125,26 @@ struct SettingsView: View {
                     Text("Uses demo objects automatically when no API key is configured.")
                 })
                 
+                Section(content: {
+                    NavigationLink {
+                        MediaEngineSettingsView()
+                            .environmentObject(mediaArchive)
+                            .environmentObject(mediaPlayer)
+                            .environmentObject(appearance)
+                    } label: {
+                        HStack {
+                            Label("Media Engine & Codecs", systemImage: "cpu")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text("FFmpeg 9 · Dolby")
+                                .font(.system(.caption, design: appFont))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }, header: {
+                    Text("Playback & Archive")
+                })
+
                 aboutSection(appFont: appFont)
                 appInformationSection(appFont: appFont)
                 
@@ -354,5 +376,9 @@ struct SettingsView: View {
 struct SettingsView_Previews: PreviewProvider {
     static var previews: some View {
         SettingsView(showSettingsView: .constant(true))
+            .environmentObject(Wallet())
+            .environmentObject(Appearance())
+            .environmentObject(MediaArchiveStore())
+            .environmentObject(MediaPlayerManager())
     }
 }

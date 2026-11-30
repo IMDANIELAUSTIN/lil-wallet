@@ -2,10 +2,11 @@
 //  MediaPlayerManager.swift
 //  Salt
 //
-//  Centralized @MainActor playback engine for playable NFT media (songs, 16:9 videos,
-//  video podcasts, audio podcasts). Owns a single AVPlayer so transitions between
-//  MiniPlayer, ExpandedPlayer, audio-only mode ("Turn Video Off"), PiP, and
-//  Fullscreen are seamless and glitch-free.
+//  Centralized @MainActor hybrid playback orchestrator routing seamlessly across:
+//  - Tier 1: Apple AVPlayer (zero-overhead hardware H.264/HEVC/Dolby Vision/AV1/Atmos DD+)
+//  - Tier 2: FFmpeg + VideoToolbox + AVSampleBufferDisplayLayer (VP9, VVC, dav1d AV1, MKV/WebM, ASS subs)
+//  - Tier 2+DAA: DolbyAC4HybridBackend (DAAPlay + AVAudioEngine binaural AC-4)
+//  Preserves seamless Liquid Glass MiniPlayer, ExpandedPlayer, Video-Off, PiP, and Fullscreen transitions.
 //
 
 import Foundation
@@ -13,20 +14,26 @@ import SwiftUI
 import AVFoundation
 import AVKit
 import Combine
+import SaltMediaCore
 #if canImport(UIKit)
 import UIKit
 #endif
 
 @MainActor
 final class MediaPlayerManager: ObservableObject {
-    // MARK: - Core Player
-    let player: AVPlayer = {
-        let p = AVPlayer()
-        p.allowsExternalPlayback = true
-        p.usesExternalPlaybackWhileExternalScreenIsActive = true
-        p.preventsDisplaySleepDuringVideoPlayback = true
-        return p
-    }()
+    // MARK: - Backends & Shared Engine Access
+    private let nativeBackend = NativeAVPlayerBackend()
+    private var activeBackend: any MediaPlaybackBackend
+    let dolbyAC4Engine = DolbyAC4AudioEngine()
+    let dolbyAudioSystem = DolbyAudioSystemManager.shared
+
+    var player: AVPlayer {
+        nativeBackend.player
+    }
+
+    var activeVideoSurface: ActiveVideoOutputSurface {
+        activeBackend.videoSurface
+    }
 
     // MARK: - Published Playback State
     @Published private(set) var currentItem: MediaItem?
@@ -50,37 +57,41 @@ final class MediaPlayerManager: ObservableObject {
     @Published private(set) var ambientPalette: ArtworkPalette = .neutral
     @Published private(set) var currentArtworkImage: UIImage?
 
+    // Pro Playback Metadata, Tracks, Subtitles & Dolby State
+    @Published private(set) var activeTechnicalMetadata: MediaTechnicalMetadata?
+    @Published private(set) var telemetry = PlaybackTelemetry()
+    @Published private(set) var audioTracks: [MediaTrackInfo] = []
+    @Published private(set) var subtitleTracks: [MediaTrackInfo] = []
+    @Published private(set) var selectedAudioTrackIndex: Int = 0
+    @Published private(set) var selectedSubtitleTrackIndex: Int = -1
+    @Published private(set) var activeSubtitleCue: String?
+    @Published var aspectMode: VideoAspectMode = .fit
+    @Published var preferFFmpegEngine: Bool = false
+
     /// Triggers `ContentView` / `PlayerContainer` to expand into the full Now Playing view.
     @Published var expandRequestToken: UUID?
     @Published var showFullscreenVideo: Bool = false
 
     weak var pipController: AVPictureInPictureController?
 
-    // MARK: - Private Observers & Tasks
+    // MARK: - Private Coordinators & Tasks
     private let systemControls = SystemMediaCoordinator()
-    private var timeObserver: Any?
-    private var timeControlObservation: NSKeyValueObservation?
-    private var itemStatusObservation: NSKeyValueObservation?
-    private var itemDurationObservation: NSKeyValueObservation?
-    private var endOfItemObserver: NSObjectProtocol?
     private var artworkLoadTask: Task<Void, Never>?
+    private var loadTask: Task<Void, Never>?
+    private var didFailoverCurrentItem = false
 
     private static let favoritesDefaultsKey = "salt_favorite_media_nft_ids"
-    static let supportedRates: [Float] = [0.75, 1.0, 1.25, 1.5, 2.0]
+    static let supportedRates: [Float] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
 
-    var hasActiveItem: Bool {
-        currentItem != nil
-    }
+    var hasActiveItem: Bool { currentItem != nil }
 
     var displayedTime: TimeInterval {
         isScrubbing ? scrubTime : currentTime
     }
 
     var effectiveDuration: TimeInterval {
-        if duration.isFinite && duration > 0 {
-            return duration
-        }
-        return currentItem?.durationHint ?? 0
+        if duration.isFinite && duration > 0 { return duration }
+        return currentItem?.durationHint ?? activeTechnicalMetadata?.durationSeconds ?? 0
     }
 
     var progress: Double {
@@ -106,62 +117,70 @@ final class MediaPlayerManager: ObservableObject {
     }
 
     // MARK: - Init
+
     init() {
+        SaltMediaEngineInfo.registerAppleSupplementalDecoders()
+        AVMRuntimeRegistrar.registerIfCompiled()
+
+        self.activeBackend = nativeBackend
         let savedFavs = UserDefaults.standard.stringArray(forKey: Self.favoritesDefaultsKey) ?? []
         self.favoriteIDs = Set(savedFavs)
         self.volume = SystemVolumeController.shared.currentOutputVolume()
-        self.player.volume = self.volume
 
-        setupObservers()
+        attachCallbacks(to: nativeBackend)
         setupRemoteCommands()
     }
 
-    private func setupObservers() {
-        timeObserver = Self.makePeriodicTimeObserver(player: player, manager: self)
-        timeControlObservation = Self.makeTimeControlObserver(player: player, manager: self)
-    }
-
-    private nonisolated static func makePeriodicTimeObserver(
-        player: AVPlayer,
-        manager: MediaPlayerManager
-    ) -> Any {
-        let interval = CMTime(seconds: 0.25, preferredTimescale: 600)
-        return player.addPeriodicTimeObserver(forInterval: interval, queue: .main) { [weak manager] cmTime in
-            let seconds = CMTimeGetSeconds(cmTime)
-            guard seconds.isFinite else { return }
-            Task { @MainActor [weak manager] in
-                guard let manager else { return }
-                if !manager.isScrubbing {
-                    manager.currentTime = max(0, seconds)
+    private func attachCallbacks(to backend: any MediaPlaybackBackend) {
+        backend.callbacks = PlaybackBackendCallbacks(
+            onTimeChanged: { [weak self] seconds in
+                guard let self else { return }
+                if !self.isScrubbing {
+                    self.currentTime = seconds
                 }
-                manager.syncNowPlayingInfo()
-            }
-        }
-    }
-
-    private nonisolated static func makeTimeControlObserver(
-        player: AVPlayer,
-        manager: MediaPlayerManager
-    ) -> NSKeyValueObservation {
-        player.observe(\.timeControlStatus, options: [.new]) { [weak manager] observedPlayer, _ in
-            let status = observedPlayer.timeControlStatus
-            Task { @MainActor [weak manager] in
-                guard let manager else { return }
-                switch status {
-                case .playing:
-                    manager.isPlaying = true
-                    manager.isBuffering = false
-                case .waitingToPlayAtSpecifiedRate:
-                    manager.isBuffering = true
-                case .paused:
-                    manager.isPlaying = false
-                    manager.isBuffering = false
-                @unknown default:
-                    break
+                self.syncNowPlayingInfo()
+            },
+            onDurationChanged: { [weak self] dur in
+                guard let self else { return }
+                self.duration = dur
+                self.syncNowPlayingInfo()
+            },
+            onPlayingStateChanged: { [weak self] playing, buffering in
+                guard let self else { return }
+                self.isPlaying = playing
+                self.isBuffering = buffering
+                self.syncNowPlayingInfo()
+            },
+            onError: { [weak self] message, canFailover in
+                guard let self else { return }
+                if canFailover, !self.didFailoverCurrentItem, let item = self.currentItem {
+                    self.didFailoverCurrentItem = true
+                    self.failoverToFFmpeg(item: item)
+                } else {
+                    self.isBuffering = false
+                    self.isPlaying = false
+                    self.playbackError = message
                 }
-                manager.syncNowPlayingInfo()
+            },
+            onEnded: { [weak self] in
+                self?.handleItemEnded()
+            },
+            onSubtitleChanged: { [weak self] cue in
+                withAnimation(.easeInOut(duration: 0.14)) {
+                    self?.activeSubtitleCue = cue
+                }
+            },
+            onTelemetryUpdated: { [weak self] stats in
+                self?.telemetry = stats
+            },
+            onTracksUpdated: { [weak self] audio, subs, activeAudio, activeSub in
+                guard let self else { return }
+                self.audioTracks = audio
+                self.subtitleTracks = subs
+                self.selectedAudioTrackIndex = activeAudio
+                self.selectedSubtitleTrackIndex = activeSub
             }
-        }
+        )
     }
 
     private func setupRemoteCommands() {
@@ -177,7 +196,7 @@ final class MediaPlayerManager: ObservableObject {
         ))
     }
 
-    // MARK: - Loading & Playback Control
+    // MARK: - Loading & Hybrid Routing
 
     func play(
         _ item: MediaItem,
@@ -198,14 +217,9 @@ final class MediaPlayerManager: ObservableObject {
             self.currentIndex = 0
         }
 
-        // If already loaded with the exact same item, resume & expand without restarting
         if currentItem?.id == item.id {
-            if !isPlaying {
-                play()
-            }
-            if autoExpand {
-                expandRequestToken = UUID()
-            }
+            if !isPlaying { play() }
+            if autoExpand { expandRequestToken = UUID() }
             return
         }
 
@@ -213,105 +227,98 @@ final class MediaPlayerManager: ObservableObject {
     }
 
     private func loadAndStart(item: MediaItem, autoExpand: Bool) {
+        loadTask?.cancel()
+        activeBackend.stop()
+
         currentItem = item
         playbackError = nil
+        didFailoverCurrentItem = false
         currentTime = 0
         scrubTime = 0
-        duration = item.durationHint ?? 0
+        duration = item.durationHint ?? item.technicalMetadata?.durationSeconds ?? 0
         isVideoEnabled = item.kind.isVideoCapable
         isBuffering = true
+        activeSubtitleCue = nil
+        audioTracks = item.technicalMetadata?.audioTracks ?? []
+        subtitleTracks = item.technicalMetadata?.subtitleTracks ?? []
 
-        // Reset speed to 1.0x when entering music mode
         if item.kind == .song {
             playbackRate = 1.0
         }
 
-        systemControls.activateAudioSession(for: item.kind)
-        systemControls.updateRemoteCommands(for: item.kind)
-
-        let playerItem = AVPlayerItem(url: item.streamURL)
-        observePlayerItem(playerItem)
-        player.replaceCurrentItem(with: playerItem)
-        player.volume = volume
-        player.playImmediately(atRate: playbackRate)
-        isPlaying = true
-
         loadArtworkAndPalette(for: item)
+        systemControls.updateRemoteCommands(for: item.kind)
         syncNowPlayingInfo()
 
         if autoExpand {
             expandRequestToken = UUID()
         }
-    }
 
-    private func observePlayerItem(_ playerItem: AVPlayerItem) {
-        itemStatusObservation?.invalidate()
-        itemDurationObservation?.invalidate()
-        if let endOfItemObserver {
-            NotificationCenter.default.removeObserver(endOfItemObserver)
-        }
+        loadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
 
-        itemStatusObservation = Self.makeItemStatusObserver(playerItem: playerItem, manager: self)
-        itemDurationObservation = Self.makeItemDurationObserver(playerItem: playerItem, manager: self)
-        endOfItemObserver = Self.makeEndOfItemObserver(playerItem: playerItem, manager: self)
-    }
+            // Probe technical metadata if not already cached (e.g. direct NFT/stream URLs)
+            let meta: MediaTechnicalMetadata?
+            if let existing = item.technicalMetadata {
+                meta = existing
+            } else if item.streamURL.isFileURL {
+                meta = await MediaProbeService.shared.probe(url: item.streamURL)
+            } else {
+                meta = nil
+            }
 
-    private nonisolated static func makeItemStatusObserver(
-        playerItem: AVPlayerItem,
-        manager: MediaPlayerManager
-    ) -> NSKeyValueObservation {
-        playerItem.observe(\.status, options: [.new]) { [weak manager] item, _ in
-            let status = item.status
-            let errMsg = item.error?.localizedDescription
-            let dur = CMTimeGetSeconds(item.duration)
-            Task { @MainActor [weak manager] in
-                guard let manager else { return }
-                switch status {
-                case .readyToPlay:
-                    manager.playbackError = nil
-                    if dur.isFinite && dur > 0 {
-                        manager.duration = dur
-                    }
-                    manager.syncNowPlayingInfo()
-                case .failed:
-                    manager.isBuffering = false
-                    manager.isPlaying = false
-                    manager.playbackError = errMsg ?? "Unable to load media stream."
-                case .unknown:
-                    break
-                @unknown default:
-                    break
+            guard !Task.isCancelled, self.currentItem?.id == item.id else { return }
+            self.activeTechnicalMetadata = meta
+            if let dur = meta?.durationSeconds, dur > 0 {
+                self.duration = dur
+            }
+
+            let route = PlaybackEngineRouter.decideRoute(
+                for: item,
+                metadata: meta,
+                forceFFmpeg: self.preferFFmpegEngine
+            )
+
+            let sessionProfile: AudioSessionProfile = {
+                switch route {
+                case .dolbyAC4Hybrid:
+                    return .dolbyAC4Binaural
+                case .nativeAVPlayer, .ffmpegSampleBuffer:
+                    return (meta?.hasDolbyAtmos == true) ? .dolbyAtmosMultichannel : .standard
                 }
+            }()
+            self.systemControls.activateAudioSession(for: item.kind, profile: sessionProfile)
+
+            let chosenBackend: any MediaPlaybackBackend
+            switch route {
+            case .nativeAVPlayer:
+                chosenBackend = self.nativeBackend
+            case .ffmpegSampleBuffer:
+                chosenBackend = FFmpegSampleBufferBackend()
+            case .dolbyAC4Hybrid(let useFFmpegVideo):
+                chosenBackend = DolbyAC4HybridBackend(daaEngine: self.dolbyAC4Engine, useFFmpegVideo: useFFmpegVideo)
             }
+
+            self.activeBackend = chosenBackend
+            self.attachCallbacks(to: chosenBackend)
+            self.objectWillChange.send()
+            await chosenBackend.load(item: item, metadata: meta, rate: self.playbackRate, volume: self.volume)
         }
     }
 
-    private nonisolated static func makeItemDurationObserver(
-        playerItem: AVPlayerItem,
-        manager: MediaPlayerManager
-    ) -> NSKeyValueObservation {
-        playerItem.observe(\.duration, options: [.new]) { [weak manager] item, _ in
-            let dur = CMTimeGetSeconds(item.duration)
-            guard dur.isFinite && dur > 0 else { return }
-            Task { @MainActor [weak manager] in
-                manager?.duration = dur
-                manager?.syncNowPlayingInfo()
-            }
-        }
-    }
+    private func failoverToFFmpeg(item: MediaItem) {
+        activeBackend.stop()
+        isBuffering = true
+        playbackError = nil
 
-    private nonisolated static func makeEndOfItemObserver(
-        playerItem: AVPlayerItem,
-        manager: MediaPlayerManager
-    ) -> NSObjectProtocol {
-        NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: playerItem,
-            queue: .main
-        ) { [weak manager] _ in
-            Task { @MainActor [weak manager] in
-                manager?.handleItemEnded()
-            }
+        let ffBackend = FFmpegSampleBufferBackend()
+        activeBackend = ffBackend
+        attachCallbacks(to: ffBackend)
+        objectWillChange.send()
+
+        loadTask = Task { @MainActor [weak self] in
+            guard let self, self.currentItem?.id == item.id else { return }
+            await ffBackend.load(item: item, metadata: self.activeTechnicalMetadata, rate: self.playbackRate, volume: self.volume)
         }
     }
 
@@ -352,32 +359,28 @@ final class MediaPlayerManager: ObservableObject {
 
     func play() {
         guard let item = currentItem else { return }
-        systemControls.activateAudioSession(for: item.kind)
-        player.playImmediately(atRate: playbackRate)
+        let profile: AudioSessionProfile = activeBackend.engineKind == .dolbyDAAHybrid ? .dolbyAC4Binaural : .standard
+        systemControls.activateAudioSession(for: item.kind, profile: profile)
+        activeBackend.play(atRate: playbackRate)
         isPlaying = true
         syncNowPlayingInfo()
     }
 
     func pause() {
-        player.pause()
+        activeBackend.pause()
         isPlaying = false
         syncNowPlayingInfo()
     }
 
     func togglePlayPause() {
-        if isPlaying {
-            pause()
-        } else {
-            play()
-        }
+        if isPlaying { pause() } else { play() }
     }
 
     func seek(to seconds: TimeInterval) {
         let total = effectiveDuration
         let clamped = total > 0 ? min(max(seconds, 0), total) : max(seconds, 0)
         currentTime = clamped
-        let target = CMTime(seconds: clamped, preferredTimescale: 600)
-        player.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero)
+        activeBackend.seek(to: clamped)
         syncNowPlayingInfo()
     }
 
@@ -413,7 +416,6 @@ final class MediaPlayerManager: ObservableObject {
 
     func previousTrack() {
         guard !queue.isEmpty else { return }
-        // Standard Apple Music behavior: restart song if more than 3 seconds in
         if currentTime > 3.0 {
             seek(to: 0)
             return
@@ -425,22 +427,37 @@ final class MediaPlayerManager: ObservableObject {
 
     func setPlaybackRate(_ rate: Float) {
         playbackRate = rate
-        if isPlaying {
-            player.rate = rate
-        }
+        activeBackend.setRate(rate)
         syncNowPlayingInfo()
     }
 
     func setVolume(_ newVolume: Float) {
         let clamped = min(max(newVolume, 0), 1)
         volume = clamped
-        player.volume = clamped
+        activeBackend.setVolume(clamped)
         SystemVolumeController.shared.setSystemVolume(clamped)
+    }
+
+    // MARK: - Pro Track, Subtitle & Aspect Controls
+
+    func selectAudioTrack(streamIndex: Int) {
+        selectedAudioTrackIndex = streamIndex
+        activeBackend.selectAudioTrack(streamIndex: streamIndex)
+    }
+
+    func selectSubtitleTrack(streamIndex: Int?) {
+        selectedSubtitleTrackIndex = streamIndex ?? -1
+        activeBackend.selectSubtitleTrack(streamIndex: streamIndex)
+    }
+
+    func cycleAspectMode() {
+        let all = VideoAspectMode.allCases
+        guard let idx = all.firstIndex(of: aspectMode) else { return }
+        aspectMode = all[(idx + 1) % all.count]
     }
 
     // MARK: - Video Off / On Toggle & PiP
 
-    /// Toggles video viewport off/on without interrupting audio playback.
     func toggleVideoOutput() {
         guard let item = currentItem, item.kind.isVideoCapable else { return }
         withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0, initialVelocity: 0)) {
@@ -480,9 +497,7 @@ final class MediaPlayerManager: ObservableObject {
         if let existingIdx = queue.firstIndex(of: item) {
             if existingIdx == currentIndex { return }
             queue.remove(at: existingIdx)
-            if existingIdx < currentIndex {
-                currentIndex -= 1
-            }
+            if existingIdx < currentIndex { currentIndex -= 1 }
         }
         let insertIndex = min(currentIndex + 1, queue.count)
         queue.insert(item, at: insertIndex)
@@ -521,13 +536,16 @@ final class MediaPlayerManager: ObservableObject {
     }
 
     func stopAndDismiss() {
-        player.pause()
-        player.replaceCurrentItem(with: nil)
+        loadTask?.cancel()
+        activeBackend.stop()
+        activeBackend = nativeBackend
         currentItem = nil
+        activeTechnicalMetadata = nil
         isPlaying = false
         isBuffering = false
         currentTime = 0
         duration = 0
+        activeSubtitleCue = nil
         systemControls.updateNowPlayingInfo(
             item: nil,
             artwork: nil,

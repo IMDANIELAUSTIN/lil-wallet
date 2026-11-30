@@ -14,6 +14,8 @@ struct ObjectsView: View {
     @State private var showAddWalletView = false
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
+    @EnvironmentObject var mediaArchive: MediaArchiveStore
+    @EnvironmentObject var mediaPlayer: MediaPlayerManager
     @Environment(\.managedObjectContext) private var viewContext
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.name, ascending: true)],
@@ -100,6 +102,8 @@ struct ObjectsView: View {
                             SettingsView(showSettingsView: $showSettingsView)
                                 .environmentObject(wallet)
                                 .environmentObject(appearance)
+                                .environmentObject(mediaArchive)
+                                .environmentObject(mediaPlayer)
                                 .environment(\.managedObjectContext, viewContext)
                         }
                 }

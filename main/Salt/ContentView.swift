@@ -18,6 +18,8 @@ struct ContentView: View {
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
+    @EnvironmentObject var mediaArchive: MediaArchiveStore
+    @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @Environment(\.managedObjectContext) private var viewContext
     @State private var timeRemaining = 3
     
@@ -518,5 +520,7 @@ struct ContentView_Previews: PreviewProvider {
             .environmentObject(Wallet())
             .environmentObject(Appearance())
             .environmentObject(MediaPlayerManager())
+            .environmentObject(MediaArchiveStore())
+            .environmentObject(MediaTranscodeManager())
     }
 }

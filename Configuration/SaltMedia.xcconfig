@@ -1,0 +1,34 @@
+//
+// SaltMedia.xcconfig
+// Managed by Scripts/setup-dolby-daa.sh & Scripts/build-avm-ios.sh
+//
+
+SALT_DAA_ROOT = $(SRCROOT)/Vendor/DolbyDAA
+SALT_AVM_ROOT = $(SRCROOT)/LocalPackages/SaltAVM
+
+// Dolby DAA SDK (proprietary licensed drop-in; iphoneos-arm64 only)
+SALT_HAS_DOLBY_DAA_SDK[sdk=iphoneos*] = 0
+SALT_HAS_DOLBY_DAA_SDK[sdk=iphonesimulator*] = 0
+
+// Optional AOMedia AVM (AV2 v1.0.0) experimental software codec (OFF by default)
+SALT_HAS_AVM_CODEC = 0
+
+// Conditional linker & header search paths when DAA SDK is enabled on device
+SALT_DAA_HEADER_PATHS_0 =
+SALT_DAA_HEADER_PATHS_1 = "$(SALT_DAA_ROOT)/include"
+SALT_DAA_LIB_PATHS_0 =
+SALT_DAA_LIB_PATHS_1 = "$(SALT_DAA_ROOT)/lib"
+SALT_DAA_LDFLAGS_0 =
+SALT_DAA_LDFLAGS_1 = -l_daa_ac4dec_ios_generic_float32_release
+
+// Conditional linker & header search paths when experimental AVM AV2 is enabled
+SALT_AVM_HEADER_PATHS_0 =
+SALT_AVM_HEADER_PATHS_1 = "$(SALT_AVM_ROOT)/libaom_avm.xcframework/ios-arm64/Headers"
+SALT_AVM_LDFLAGS_0 =
+SALT_AVM_LDFLAGS_1 = -framework libaom_avm
+
+HEADER_SEARCH_PATHS = $(inherited) $(SALT_DAA_HEADER_PATHS_$(SALT_HAS_DOLBY_DAA_SDK)) $(SALT_AVM_HEADER_PATHS_$(SALT_HAS_AVM_CODEC))
+LIBRARY_SEARCH_PATHS = $(inherited) $(SALT_DAA_LIB_PATHS_$(SALT_HAS_DOLBY_DAA_SDK))
+OTHER_LDFLAGS = $(inherited) $(SALT_DAA_LDFLAGS_$(SALT_HAS_DOLBY_DAA_SDK))
+
+GCC_PREPROCESSOR_DEFINITIONS = $(inherited) SALT_HAS_DOLBY_DAA_SDK=$(SALT_HAS_DOLBY_DAA_SDK) SALT_HAS_AVM_CODEC=$(SALT_HAS_AVM_CODEC)

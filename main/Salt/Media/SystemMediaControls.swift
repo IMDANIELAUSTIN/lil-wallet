@@ -2,8 +2,9 @@
 //  SystemMediaControls.swift
 //  Salt
 //
-//  AVAudioSession configuration, Lock Screen / Control Center Now Playing integration,
-//  native AirPlay route picker, and hardware system volume bridge.
+//  AVAudioSession configuration (including Dolby Atmos multichannel vs Dolby AC-4
+//  binaural double-virtualization prevention), Lock Screen / Control Center
+//  Now Playing integration, AirPlay route picker, and hardware volume bridge.
 //
 
 import SwiftUI
@@ -13,6 +14,12 @@ import MediaPlayer
 #if canImport(UIKit)
 import UIKit
 #endif
+
+enum AudioSessionProfile: Sendable {
+    case standard
+    case dolbyAtmosMultichannel
+    case dolbyAC4Binaural
+}
 
 // MARK: - System Media Coordinator (Lock Screen & Control Center)
 
@@ -115,21 +122,32 @@ final class SystemMediaCoordinator {
         MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 
-    func activateAudioSession(for kind: NFTMediaKind) {
+    func activateAudioSession(for kind: NFTMediaKind, profile: AudioSessionProfile = .standard) {
         let session = AVAudioSession.sharedInstance()
-        let mode: AVAudioSession.Mode = {
-            switch kind {
-            case .videoPodcast, .audioPodcast: return .spokenAudio
-            case .video: return .moviePlayback
-            case .song: return .default
-            }
-        }()
 
         do {
-            try session.setCategory(.playback, mode: mode, options: [.allowAirPlay])
+            switch profile {
+            case .dolbyAC4Binaural:
+                try session.setCategory(.playback, mode: .default, policy: .longFormAudio)
+                try session.setSupportsMultichannelContent(false)
+                try session.setPreferredIOBufferDuration(0.005)
+            case .dolbyAtmosMultichannel:
+                let mode: AVAudioSession.Mode = kind.isVideoCapable ? .moviePlayback : .default
+                try session.setCategory(.playback, mode: mode, options: [.allowAirPlay])
+                try session.setSupportsMultichannelContent(true)
+            case .standard:
+                let mode: AVAudioSession.Mode = {
+                    switch kind {
+                    case .videoPodcast, .audioPodcast: return .spokenAudio
+                    case .video: return .moviePlayback
+                    case .song: return .default
+                    }
+                }()
+                try session.setCategory(.playback, mode: mode, options: [.allowAirPlay])
+                try session.setSupportsMultichannelContent(true)
+            }
             try session.setActive(true)
         } catch {
-            // Best-effort fallback if spokenAudio/moviePlayback mode conflicts on simulator
             try? session.setCategory(.playback)
             try? session.setActive(true)
         }

@@ -21,14 +21,14 @@
 		862133242753E47E002BD765 /* ActivityListItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133232753E47E002BD765 /* ActivityListItem.swift */; };
 		862133262753E485002BD765 /* ObjectGridItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133252753E485002BD765 /* ObjectGridItem.swift */; };
 		862133282753E48F002BD765 /* CoinsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133272753E48F002BD765 /* CoinsView.swift */; };
-		8621332A2753E4A1002BD765 /* ObjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133292753E4A0002BD765 /* ObjectsView.swift */; };
+		8621332A2753E4A1002BD765 /* ObjectsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133292753E4A1002BD765 /* ObjectsView.swift */; };
 		8621332C2753E4B5002BD765 /* CryptoDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8621332B2753E4B5002BD765 /* CryptoDetailView.swift */; };
 		8621332E2753E4BD002BD765 /* ActivityDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8621332D2753E4BD002BD765 /* ActivityDetailView.swift */; };
 		862133302753E4C3002BD765 /* ObjectDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8621332F2753E4C3002BD765 /* ObjectDetailView.swift */; };
 		862133322753E4CA002BD765 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133312753E4CA002BD765 /* SettingsView.swift */; };
 		862133342753E4D6002BD765 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133332753E4D6002BD765 /* ActivityView.swift */; };
 		862133362753E4E0002BD765 /* ScanQRView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133352753E4E0002BD765 /* ScanQRView.swift */; };
-		862133412753E4A1002BD765 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133402753E4A0002BD765 /* ChatView.swift */; };
+		862133412753E4A1002BD765 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133402753E4A1002BD765 /* ChatView.swift */; };
 		862133432753E4A1002BD765 /* ChatCategoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133422753E4A0002BD765 /* ChatCategoryListView.swift */; };
 		862133452753E4A3002BD765 /* NewChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133442753E4A2002BD765 /* NewChatView.swift */; };
 		862133472753E4A5002BD765 /* ChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133462753E4A4002BD765 /* ChatDetailView.swift */; };
@@ -55,8 +55,39 @@
 		86C0002527557000006E6295 /* MiniPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C0002427557000006E6295 /* MiniPlayer.swift */; };
 		86C0002727557000006E6295 /* ExpandedPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C0002627557000006E6295 /* ExpandedPlayer.swift */; };
 		86C0002927557000006E6295 /* PlayerContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C0002827557000006E6295 /* PlayerContainer.swift */; };
+		86D0001227558000006E6295 /* SaltMediaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 86D0001127558000006E6295 /* SaltMediaCore */; };
+		86D0001427558000006E6295 /* SaltMediaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 86D0001327558000006E6295 /* SaltMediaCore */; };
+		86D0010227558000006E6295 /* MediaFormatCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0010127558000006E6295 /* MediaFormatCatalog.swift */; };
+		86D0010427558000006E6295 /* MediaProbeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0010327558000006E6295 /* MediaProbeService.swift */; };
+		86D0010627558000006E6295 /* PlaybackBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0010527558000006E6295 /* PlaybackBackend.swift */; };
+		86D0010827558000006E6295 /* FFmpegSampleBufferBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0010727558000006E6295 /* FFmpegSampleBufferBackend.swift */; };
+		86D0020227558000006E6295 /* MediaArchiveStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0020127558000006E6295 /* MediaArchiveStore.swift */; };
+		86D0030227558000006E6295 /* AC4FrameParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0030127558000006E6295 /* AC4FrameParser.swift */; };
+		86D0030427558000006E6295 /* DolbyAudioSystemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0030327558000006E6295 /* DolbyAudioSystemManager.swift */; };
+		86D0030627558000006E6295 /* DolbyAC4AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0030527558000006E6295 /* DolbyAC4AudioEngine.swift */; };
+		86D0030827558000006E6295 /* DolbyVisionMetadataProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0030727558000006E6295 /* DolbyVisionMetadataProcessor.swift */; };
+		86D0040227558000006E6295 /* MediaTranscodeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0040127558000006E6295 /* MediaTranscodeManager.swift */; };
+		86D0050427558000006E6295 /* SaltDAADecoder.m in Sources */ = {isa = PBXBuildFile; fileRef = 86D0050327558000006E6295 /* SaltDAADecoder.m */; };
+		86D0050727558000006E6295 /* SaltAVMBridge.c in Sources */ = {isa = PBXBuildFile; fileRef = 86D0050627558000006E6295 /* SaltAVMBridge.c */; };
+		86D0050927558000006E6295 /* AVMRuntimeRegistrar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0050827558000006E6295 /* AVMRuntimeRegistrar.swift */; };
+		86D0060227558000006E6295 /* MediaVaultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060127558000006E6295 /* MediaVaultView.swift */; };
+		86D0060427558000006E6295 /* MediaImportSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060327558000006E6295 /* MediaImportSheet.swift */; };
+		86D0060627558000006E6295 /* MediaTranscodeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060527558000006E6295 /* MediaTranscodeSheet.swift */; };
+		86D0060827558000006E6295 /* MediaInspectorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060727558000006E6295 /* MediaInspectorSheet.swift */; };
+		86D0060A27558000006E6295 /* MediaEngineSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060927558000006E6295 /* MediaEngineSettingsView.swift */; };
+		86D0070227558000006E6295 /* SaltMediaEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0070127558000006E6295 /* SaltMediaEngineTests.swift */; };
 		86F4D61927694FC3005094BE /* Data.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F4D61827694FC3005094BE /* Data.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		86D0900427558000006E6295 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 862132FB2753E3E8002BD765 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 862133022753E3E8002BD765;
+			remoteInfo = Salt;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		861F66162753F0F5006E6295 /* WalletsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletsView.swift; sourceTree = "<group>"; };
@@ -74,7 +105,7 @@
 		862133232753E47E002BD765 /* ActivityListItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityListItem.swift; sourceTree = "<group>"; };
 		862133252753E485002BD765 /* ObjectGridItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectGridItem.swift; sourceTree = "<group>"; };
 		862133272753E48F002BD765 /* CoinsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoinsView.swift; sourceTree = "<group>"; };
-		862133292753E4A0002BD765 /* ObjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectsView.swift; sourceTree = "<group>"; };
+		862133292753E4A1002BD765 /* ObjectsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectsView.swift; sourceTree = "<group>"; };
 		8621332B2753E4B5002BD765 /* CryptoDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoDetailView.swift; sourceTree = "<group>"; };
 		8621332D2753E4BD002BD765 /* ActivityDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityDetailView.swift; sourceTree = "<group>"; };
 		8621332F2753E4C3002BD765 /* ObjectDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ObjectDetailView.swift; sourceTree = "<group>"; };
@@ -108,6 +139,30 @@
 		86C0002427557000006E6295 /* MiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayer.swift; sourceTree = "<group>"; };
 		86C0002627557000006E6295 /* ExpandedPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpandedPlayer.swift; sourceTree = "<group>"; };
 		86C0002827557000006E6295 /* PlayerContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerContainer.swift; sourceTree = "<group>"; };
+		86D0000127558000006E6295 /* SaltMedia.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Configuration/SaltMedia.xcconfig; sourceTree = "<group>"; };
+		86D0010127558000006E6295 /* MediaFormatCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFormatCatalog.swift; sourceTree = "<group>"; };
+		86D0010327558000006E6295 /* MediaProbeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaProbeService.swift; sourceTree = "<group>"; };
+		86D0010527558000006E6295 /* PlaybackBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackBackend.swift; sourceTree = "<group>"; };
+		86D0010727558000006E6295 /* FFmpegSampleBufferBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FFmpegSampleBufferBackend.swift; sourceTree = "<group>"; };
+		86D0020127558000006E6295 /* MediaArchiveStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaArchiveStore.swift; sourceTree = "<group>"; };
+		86D0030127558000006E6295 /* AC4FrameParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AC4FrameParser.swift; sourceTree = "<group>"; };
+		86D0030327558000006E6295 /* DolbyAudioSystemManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolbyAudioSystemManager.swift; sourceTree = "<group>"; };
+		86D0030527558000006E6295 /* DolbyAC4AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolbyAC4AudioEngine.swift; sourceTree = "<group>"; };
+		86D0030727558000006E6295 /* DolbyVisionMetadataProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DolbyVisionMetadataProcessor.swift; sourceTree = "<group>"; };
+		86D0040127558000006E6295 /* MediaTranscodeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTranscodeManager.swift; sourceTree = "<group>"; };
+		86D0050127558000006E6295 /* Salt-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Salt-Bridging-Header.h"; sourceTree = "<group>"; };
+		86D0050227558000006E6295 /* SaltDAADecoder.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SaltDAADecoder.h; sourceTree = "<group>"; };
+		86D0050327558000006E6295 /* SaltDAADecoder.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = SaltDAADecoder.m; sourceTree = "<group>"; };
+		86D0050527558000006E6295 /* SaltAVMBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SaltAVMBridge.h; sourceTree = "<group>"; };
+		86D0050627558000006E6295 /* SaltAVMBridge.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = SaltAVMBridge.c; sourceTree = "<group>"; };
+		86D0050827558000006E6295 /* AVMRuntimeRegistrar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVMRuntimeRegistrar.swift; sourceTree = "<group>"; };
+		86D0060127558000006E6295 /* MediaVaultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaVaultView.swift; sourceTree = "<group>"; };
+		86D0060327558000006E6295 /* MediaImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaImportSheet.swift; sourceTree = "<group>"; };
+		86D0060527558000006E6295 /* MediaTranscodeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaTranscodeSheet.swift; sourceTree = "<group>"; };
+		86D0060727558000006E6295 /* MediaInspectorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaInspectorSheet.swift; sourceTree = "<group>"; };
+		86D0060927558000006E6295 /* MediaEngineSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaEngineSettingsView.swift; sourceTree = "<group>"; };
+		86D0070127558000006E6295 /* SaltMediaEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltMediaEngineTests.swift; sourceTree = "<group>"; };
+		86D0900227558000006E6295 /* SaltTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SaltTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		86F4D61827694FC3005094BE /* Data.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Data.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -117,6 +172,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				86A000032753E3EA002BD765 /* SocketIO in Frameworks */,
+				86D0001227558000006E6295 /* SaltMediaCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		86D0900627558000006E6295 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				86D0001427558000006E6295 /* SaltMediaCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -137,6 +201,7 @@
 				86B0000C27556000006E6295 /* AcknowledgementsView.swift */,
 				86B0000E27556000006E6295 /* PrivacyPolicyView.swift */,
 				86B0001027556000006E6295 /* TermsOfServiceView.swift */,
+				86D0060927558000006E6295 /* MediaEngineSettingsView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -144,7 +209,9 @@
 		862132FA2753E3E8002BD765 = {
 			isa = PBXGroup;
 			children = (
+				86D0000127558000006E6295 /* SaltMedia.xcconfig */,
 				862133052753E3E8002BD765 /* main/Salt */,
+				86D0070027558000006E6295 /* SaltTests */,
 				862133042753E3E8002BD765 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -153,6 +220,7 @@
 			isa = PBXGroup;
 			children = (
 				862133032753E3E8002BD765 /* Salt.app */,
+				86D0900227558000006E6295 /* SaltTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -200,6 +268,7 @@
 				8621331D2753E440002BD765 /* Detail */,
 				8621331C2753E43C002BD765 /* Tabs */,
 				86C0000227557000006E6295 /* Player */,
+				86D0060027558000006E6295 /* MediaVault */,
 				862133332753E4D6002BD765 /* ActivityView.swift */,
 			);
 			path = Views;
@@ -209,7 +278,7 @@
 			isa = PBXGroup;
 			children = (
 				862133272753E48F002BD765 /* CoinsView.swift */,
-				862133292753E4A0002BD765 /* ObjectsView.swift */,
+				862133292753E4A1002BD765 /* ObjectsView.swift */,
 				862133402753E4A0002BD765 /* ChatView.swift */,
 				862133352753E4E0002BD765 /* ScanQRView.swift */,
 			);
@@ -248,9 +317,17 @@
 			isa = PBXGroup;
 			children = (
 				86C0001027557000006E6295 /* MediaModels.swift */,
+				86D0010127558000006E6295 /* MediaFormatCatalog.swift */,
+				86D0010327558000006E6295 /* MediaProbeService.swift */,
+				86D0010527558000006E6295 /* PlaybackBackend.swift */,
+				86D0010727558000006E6295 /* FFmpegSampleBufferBackend.swift */,
 				86C0001227557000006E6295 /* SystemMediaControls.swift */,
 				86C0001427557000006E6295 /* VideoPlayerLayerView.swift */,
 				86C0001627557000006E6295 /* MediaPlayerManager.swift */,
+				86D0020027558000006E6295 /* Archive */,
+				86D0030027558000006E6295 /* Dolby */,
+				86D0040027558000006E6295 /* Transcode */,
+				86D0050027558000006E6295 /* NativeBridges */,
 			);
 			path = Media;
 			sourceTree = "<group>";
@@ -263,8 +340,67 @@
 				86C0002427557000006E6295 /* MiniPlayer.swift */,
 				86C0002627557000006E6295 /* ExpandedPlayer.swift */,
 				86C0002827557000006E6295 /* PlayerContainer.swift */,
+				86D0060727558000006E6295 /* MediaInspectorSheet.swift */,
 			);
 			path = Player;
+			sourceTree = "<group>";
+		};
+		86D0020027558000006E6295 /* Archive */ = {
+			isa = PBXGroup;
+			children = (
+				86D0020127558000006E6295 /* MediaArchiveStore.swift */,
+			);
+			path = Archive;
+			sourceTree = "<group>";
+		};
+		86D0030027558000006E6295 /* Dolby */ = {
+			isa = PBXGroup;
+			children = (
+				86D0030127558000006E6295 /* AC4FrameParser.swift */,
+				86D0030327558000006E6295 /* DolbyAudioSystemManager.swift */,
+				86D0030527558000006E6295 /* DolbyAC4AudioEngine.swift */,
+				86D0030727558000006E6295 /* DolbyVisionMetadataProcessor.swift */,
+			);
+			path = Dolby;
+			sourceTree = "<group>";
+		};
+		86D0040027558000006E6295 /* Transcode */ = {
+			isa = PBXGroup;
+			children = (
+				86D0040127558000006E6295 /* MediaTranscodeManager.swift */,
+			);
+			path = Transcode;
+			sourceTree = "<group>";
+		};
+		86D0050027558000006E6295 /* NativeBridges */ = {
+			isa = PBXGroup;
+			children = (
+				86D0050127558000006E6295 /* Salt-Bridging-Header.h */,
+				86D0050227558000006E6295 /* SaltDAADecoder.h */,
+				86D0050327558000006E6295 /* SaltDAADecoder.m */,
+				86D0050527558000006E6295 /* SaltAVMBridge.h */,
+				86D0050627558000006E6295 /* SaltAVMBridge.c */,
+				86D0050827558000006E6295 /* AVMRuntimeRegistrar.swift */,
+			);
+			path = NativeBridges;
+			sourceTree = "<group>";
+		};
+		86D0060027558000006E6295 /* MediaVault */ = {
+			isa = PBXGroup;
+			children = (
+				86D0060127558000006E6295 /* MediaVaultView.swift */,
+				86D0060327558000006E6295 /* MediaImportSheet.swift */,
+				86D0060527558000006E6295 /* MediaTranscodeSheet.swift */,
+			);
+			path = MediaVault;
+			sourceTree = "<group>";
+		};
+		86D0070027558000006E6295 /* SaltTests */ = {
+			isa = PBXGroup;
+			children = (
+				86D0070127558000006E6295 /* SaltMediaEngineTests.swift */,
+			);
+			path = SaltTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -285,10 +421,32 @@
 			name = Salt;
 			packageProductDependencies = (
 				86A000022753E3EA002BD765 /* SocketIO */,
+				86D0001127558000006E6295 /* SaltMediaCore */,
 			);
 			productName = Salt;
 			productReference = 862133032753E3E8002BD765 /* Salt.app */;
 			productType = "com.apple.product-type.application";
+		};
+		86D0900127558000006E6295 /* SaltTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 86D0900827558000006E6295 /* Build configuration list for PBXNativeTarget "SaltTests" */;
+			buildPhases = (
+				86D0900527558000006E6295 /* Sources */,
+				86D0900627558000006E6295 /* Frameworks */,
+				86D0900727558000006E6295 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				86D0900327558000006E6295 /* PBXTargetDependency */,
+			);
+			name = SaltTests;
+			packageProductDependencies = (
+				86D0001327558000006E6295 /* SaltMediaCore */,
+			);
+			productName = SaltTests;
+			productReference = 86D0900227558000006E6295 /* SaltTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -303,6 +461,10 @@
 					862133022753E3E8002BD765 = {
 						CreatedOnToolsVersion = 13.1;
 					};
+					86D0900127558000006E6295 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 862133022753E3E8002BD765;
+					};
 				};
 			};
 			buildConfigurationList = 862132FE2753E3E8002BD765 /* Build configuration list for PBXProject "Salt" */;
@@ -316,12 +478,14 @@
 			mainGroup = 862132FA2753E3E8002BD765;
 			packageReferences = (
 				86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */,
+				86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */,
 			);
 			productRefGroup = 862133042753E3E8002BD765 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				862133022753E3E8002BD765 /* Salt */,
+				86D0900127558000006E6295 /* SaltTests */,
 			);
 		};
 /* End PBXProject section */
@@ -334,6 +498,13 @@
 				8621330E2753E3EA002BD765 /* Preview Assets.xcassets in Resources */,
 				8621330B2753E3EA002BD765 /* Assets.xcassets in Resources */,
 				86A000052753E3EA002BD765 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		86D0900727558000006E6295 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -389,10 +560,44 @@
 				86C0002527557000006E6295 /* MiniPlayer.swift in Sources */,
 				86C0002727557000006E6295 /* ExpandedPlayer.swift in Sources */,
 				86C0002927557000006E6295 /* PlayerContainer.swift in Sources */,
+				86D0010227558000006E6295 /* MediaFormatCatalog.swift in Sources */,
+				86D0010427558000006E6295 /* MediaProbeService.swift in Sources */,
+				86D0010627558000006E6295 /* PlaybackBackend.swift in Sources */,
+				86D0010827558000006E6295 /* FFmpegSampleBufferBackend.swift in Sources */,
+				86D0020227558000006E6295 /* MediaArchiveStore.swift in Sources */,
+				86D0030227558000006E6295 /* AC4FrameParser.swift in Sources */,
+				86D0030427558000006E6295 /* DolbyAudioSystemManager.swift in Sources */,
+				86D0030627558000006E6295 /* DolbyAC4AudioEngine.swift in Sources */,
+				86D0030827558000006E6295 /* DolbyVisionMetadataProcessor.swift in Sources */,
+				86D0040227558000006E6295 /* MediaTranscodeManager.swift in Sources */,
+				86D0050427558000006E6295 /* SaltDAADecoder.m in Sources */,
+				86D0050727558000006E6295 /* SaltAVMBridge.c in Sources */,
+				86D0050927558000006E6295 /* AVMRuntimeRegistrar.swift in Sources */,
+				86D0060227558000006E6295 /* MediaVaultView.swift in Sources */,
+				86D0060427558000006E6295 /* MediaImportSheet.swift in Sources */,
+				86D0060627558000006E6295 /* MediaTranscodeSheet.swift in Sources */,
+				86D0060827558000006E6295 /* MediaInspectorSheet.swift in Sources */,
+				86D0060A27558000006E6295 /* MediaEngineSettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		86D0900527558000006E6295 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				86D0070227558000006E6295 /* SaltMediaEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		86D0900327558000006E6295 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 862133022753E3E8002BD765 /* Salt */;
+			targetProxy = 86D0900427558000006E6295 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		862133142753E3EA002BD765 /* Debug */ = {
@@ -519,6 +724,7 @@
 		};
 		862133172753E3EA002BD765 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 86D0000127558000006E6295 /* SaltMedia.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -547,6 +753,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "main/Salt/Media/NativeBridges/Salt-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -554,6 +761,7 @@
 		};
 		862133182753E3EA002BD765 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 86D0000127558000006E6295 /* SaltMedia.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -582,8 +790,57 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "main/Salt/Media/NativeBridges/Salt-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		86D0900927558000006E6295 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.astndsgn.salt.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Salt.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Salt";
+			};
+			name = Debug;
+		};
+		86D0900A27558000006E6295 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.astndsgn.salt.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Salt.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Salt";
 			};
 			name = Release;
 		};
@@ -608,7 +865,23 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		86D0900827558000006E6295 /* Build configuration list for PBXNativeTarget "SaltTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				86D0900927558000006E6295 /* Debug */,
+				86D0900A27558000006E6295 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/SaltMediaCore;
+		};
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
 		86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */ = {
@@ -626,6 +899,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */;
 			productName = SocketIO;
+		};
+		86D0001127558000006E6295 /* SaltMediaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */;
+			productName = SaltMediaCore;
+		};
+		86D0001327558000006E6295 /* SaltMediaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */;
+			productName = SaltMediaCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 

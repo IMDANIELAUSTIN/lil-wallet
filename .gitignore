@@ -1,0 +1,15 @@
+# macOS & Xcode noise
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Local native build caches & compiled binary frameworks (rebuild via Scripts/)
+.build-cache/
+LocalPackages/SaltFFmpeg/*.xcframework/
+LocalPackages/SaltAVM/*.xcframework/
+
+# Proprietary Dolby DAA SDK drop-in binaries & headers (never commit licensed artifacts)
+Vendor/DolbyDAA/lib/*.a
+Vendor/DolbyDAA/include/*.h

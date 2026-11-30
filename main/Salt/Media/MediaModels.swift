@@ -2,8 +2,8 @@
 //  MediaModels.swift
 //  Salt
 //
-//  Models, URI normalization, and dynamic artwork palette extraction
-//  for playable NFT media (songs, 16:9 videos, video podcasts, audio podcasts).
+//  Models, URI normalization, and dynamic artwork palette extraction for all playable
+//  Salt media: NFTs, imported local files, archived vault videos, and direct streams.
 //
 
 import Foundation
@@ -15,7 +15,7 @@ import UIKit
 import CoreImage
 #endif
 
-// MARK: - Media Kind
+// MARK: - Media Kind & Source Origin
 
 enum NFTMediaKind: String, Codable, Hashable, Sendable, CaseIterable {
     case song
@@ -54,6 +54,26 @@ enum NFTMediaKind: String, Codable, Hashable, Sendable, CaseIterable {
     }
 }
 
+enum MediaSourceOrigin: String, Codable, Hashable, Sendable {
+    case nft
+    case localArchive
+    case importedFile
+    case photosLibrary
+    case directStream
+    case transcodedOutput
+
+    var displayLabel: String {
+        switch self {
+        case .nft: return "On-Chain NFT"
+        case .localArchive: return "Archived Vault"
+        case .importedFile: return "Imported File"
+        case .photosLibrary: return "Photos Library"
+        case .directStream: return "Direct Stream"
+        case .transcodedOutput: return "Encoded on Device"
+        }
+    }
+}
+
 // MARK: - Chapters
 
 struct MediaChapter: Identifiable, Codable, Hashable, Sendable {
@@ -86,6 +106,52 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     let chapters: [MediaChapter]
     let permalinkURL: URL?
     let sourceAsset: OpenSeaAsset?
+    let sourceOrigin: MediaSourceOrigin
+    let archiveRecordID: UUID?
+    let technicalMetadata: MediaTechnicalMetadata?
+    let ac4SidecarURL: URL?
+
+    init(
+        id: String,
+        assetID: Int,
+        kind: NFTMediaKind,
+        title: String,
+        creator: String,
+        releaseDateText: String?,
+        artworkURL: URL?,
+        streamURL: URL,
+        audioFallbackURL: URL?,
+        durationHint: TimeInterval?,
+        audioQualityBadge: String,
+        lyricsOrTranscript: String?,
+        chapters: [MediaChapter],
+        permalinkURL: URL?,
+        sourceAsset: OpenSeaAsset?,
+        sourceOrigin: MediaSourceOrigin = .nft,
+        archiveRecordID: UUID? = nil,
+        technicalMetadata: MediaTechnicalMetadata? = nil,
+        ac4SidecarURL: URL? = nil
+    ) {
+        self.id = id
+        self.assetID = assetID
+        self.kind = kind
+        self.title = title
+        self.creator = creator
+        self.releaseDateText = releaseDateText
+        self.artworkURL = artworkURL
+        self.streamURL = streamURL
+        self.audioFallbackURL = audioFallbackURL
+        self.durationHint = durationHint
+        self.audioQualityBadge = audioQualityBadge
+        self.lyricsOrTranscript = lyricsOrTranscript
+        self.chapters = chapters
+        self.permalinkURL = permalinkURL
+        self.sourceAsset = sourceAsset
+        self.sourceOrigin = sourceOrigin
+        self.archiveRecordID = archiveRecordID
+        self.technicalMetadata = technicalMetadata
+        self.ac4SidecarURL = ac4SidecarURL
+    }
 
     static func == (lhs: MediaItem, rhs: MediaItem) -> Bool {
         lhs.id == rhs.id
@@ -96,13 +162,27 @@ struct MediaItem: Identifiable, Hashable, Sendable {
     }
 }
 
-// MARK: - Decentralized Media URI Resolver
+// MARK: - Decentralized & Universal Media URI Resolver
 
 enum MediaURLResolver {
+    static let videoExtensions: Set<String> = [
+        "mp4", "mov", "m4v", "m3u8", "webm", "mkv", "mk3d",
+        "vp9", "ivf", "av1", "obu", "av2", "vvc", "266", "h266",
+        "h264", "264", "avc", "h265", "265", "hevc", "ts", "m2ts", "mts", "avi", "flv"
+    ]
+
+    static let audioExtensions: Set<String> = [
+        "mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "aiff", "alac", "ac4", "ec3", "eac3", "ac3", "mka"
+    ]
+
     static func resolve(_ raw: String?) -> URL? {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+
+        if trimmed.hasPrefix("/") {
+            return URL(fileURLWithPath: trimmed)
+        }
 
         if trimmed.lowercased().hasPrefix("ipfs://") {
             var path = String(trimmed.dropFirst("ipfs://".count))
@@ -141,9 +221,6 @@ enum MediaURLResolver {
             || combined.contains("episode")
             || combined.contains("interview")
             || traits.contains { $0.trait_type.lowercased() == "host" }
-
-        let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "m3u8", "webm"]
-        let audioExtensions: Set<String> = ["mp3", "m4a", "wav", "aac", "flac", "ogg", "aiff"]
 
         if videoExtensions.contains(ext) {
             return looksLikePodcast ? .videoPodcast : .video
@@ -214,10 +291,16 @@ final class ArtworkPaletteExtractor {
         }
 
         let result: (UIImage?, ArtworkPalette) = await Task.detached(priority: .userInitiated) {
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 8
-            guard let (data, _) = try? await URLSession.shared.data(for: request),
-                  let uiImage = UIImage(data: data) else {
+            let data: Data?
+            if url.isFileURL {
+                data = try? Data(contentsOf: url)
+            } else {
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 8
+                data = (try? await URLSession.shared.data(for: request))?.0
+            }
+
+            guard let data, let uiImage = UIImage(data: data) else {
                 return (nil, ArtworkPalette.neutral)
             }
             let palette = Self.extractPalette(from: uiImage)

@@ -23,6 +23,7 @@ struct ExpandedPlayer: View {
     var dismissAction: () -> Void = {}
 
     @EnvironmentObject var playerManager: MediaPlayerManager
+    @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @EnvironmentObject var appearance: Appearance
     @Environment(\.colorScheme) private var colorScheme
 
@@ -35,6 +36,8 @@ struct ExpandedPlayer: View {
     @State private var showVideoTogglePopover: Bool = false
     @State private var showTranscriptSheet: Bool = false
     @State private var showQueueSheet: Bool = false
+    @State private var showInspectorSheet: Bool = false
+    @State private var showTranscodeSheet: Bool = false
     @State private var inspectedAsset: OpenSeaAsset?
 
     var body: some View {
@@ -109,8 +112,26 @@ struct ExpandedPlayer: View {
                     .fontDesign(appFont)
                     .presentationDragIndicator(.visible)
                 }
+                .sheet(isPresented: $showInspectorSheet) {
+                    MediaInspectorSheet()
+                        .environmentObject(playerManager)
+                        .environmentObject(transcodeManager)
+                        .environmentObject(appearance)
+                        .presentationDetents([.medium, .large])
+                        .presentationDragIndicator(.visible)
+                }
+                .sheet(isPresented: $showTranscodeSheet) {
+                    MediaTranscodeSheet(
+                        sourceURL: item.streamURL,
+                        sourceTitle: item.title,
+                        sourceDuration: playerManager.effectiveDuration,
+                        sourceMetadata: playerManager.activeTechnicalMetadata ?? item.technicalMetadata
+                    )
+                    .environmentObject(transcodeManager)
+                    .environmentObject(appearance)
+                }
                 .fullScreenCover(isPresented: $playerManager.showFullscreenVideo) {
-                    FullscreenVideoPlayerView(player: playerManager.player)
+                    FullscreenVideoPlayerView(playerManager: playerManager)
                         .ignoresSafeArea()
                 }
             }
@@ -220,14 +241,8 @@ struct ExpandedPlayer: View {
                 .frame(width: videoWidth, height: videoHeight)
                 .clipped()
 
-                VideoPlayerLayerView(
-                    player: playerManager.player,
-                    videoGravity: .resizeAspect,
-                    onAttachPiPController: { controller in
-                        playerManager.pipController = controller
-                    }
-                )
-                .frame(width: videoWidth, height: videoHeight)
+                UnifiedVideoCanvasView(playerManager: playerManager)
+                    .frame(width: videoWidth, height: videoHeight)
 
                 if playerManager.isBuffering {
                     ProgressView()
@@ -415,6 +430,21 @@ struct ExpandedPlayer: View {
                         .font(.system(size: 15, weight: .regular, design: appFont))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+
+                    if let meta = playerManager.activeTechnicalMetadata ?? item.technicalMetadata,
+                       !meta.compactBadges.isEmpty {
+                        HStack(spacing: 5) {
+                            ForEach(meta.compactBadges.prefix(4), id: \.self) { badge in
+                                Text(badge)
+                                    .font(.system(size: 10, weight: .semibold, design: appFont))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.08), in: Capsule())
+                                    .foregroundStyle(Color.appPrimary.opacity(0.82))
+                            }
+                        }
+                        .padding(.top, 2)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -478,6 +508,26 @@ struct ExpandedPlayer: View {
                             } label: {
                                 Label("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right")
                             }
+
+                            Button {
+                                playerManager.cycleAspectMode()
+                            } label: {
+                                Label("Aspect Ratio (\(playerManager.aspectMode.rawValue))", systemImage: "aspectratio")
+                            }
+                        }
+
+                        Divider()
+
+                        Button {
+                            showInspectorSheet = true
+                        } label: {
+                            Label("Tracks, Dolby & Media Inspector", systemImage: "waveform.and.magnifyingglass")
+                        }
+
+                        Button {
+                            showTranscodeSheet = true
+                        } label: {
+                            Label("Encode / Archive Copy", systemImage: "cpu")
                         }
 
                         Divider()
@@ -688,6 +738,20 @@ struct ExpandedPlayer: View {
             .frame(width: 34, height: 34)
             .frame(maxWidth: .infinity)
             .accessibilityLabel("AirPlay")
+
+            Button {
+                OrchardMotion.HapticStyle.selection.fire()
+                showInspectorSheet = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 19, weight: .regular))
+                    .foregroundStyle(showInspectorSheet ? appearance.getAppColor() : iconColor)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(TransportPressButtonStyle())
+            .accessibilityLabel("Tracks & Media Inspector")
 
             Button {
                 OrchardMotion.HapticStyle.selection.fire()
