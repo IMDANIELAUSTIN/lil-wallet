@@ -122,12 +122,17 @@ final class SampleBufferHostView: UIView {
     }
 }
 
+private struct SendableVoidClosure: @unchecked Sendable {
+    let call: () -> Void
+}
+
 struct SampleBufferVideoLayerView: UIViewRepresentable {
     let displayLayer: AVSampleBufferDisplayLayer
     var videoGravity: AVLayerVideoGravity = .resizeAspect
     weak var playerManager: MediaPlayerManager?
     var onAttachPiPController: ((AVPictureInPictureController?) -> Void)?
 
+    @MainActor
     final class Coordinator: NSObject, AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
         var pipController: AVPictureInPictureController?
         weak var attachedLayer: AVSampleBufferDisplayLayer?
@@ -171,10 +176,11 @@ struct SampleBufferVideoLayerView: UIViewRepresentable {
 
         nonisolated func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completion completionHandler: @escaping () -> Void) {
             let delta = CMTimeGetSeconds(skipInterval)
+            let completion = SendableVoidClosure(call: completionHandler)
             Task { @MainActor [weak self] in
                 if delta >= 0 { self?.playerManager?.skipForward(delta) }
                 else { self?.playerManager?.skipBackward(-delta) }
-                completionHandler()
+                completion.call()
             }
         }
     }

@@ -331,7 +331,7 @@ final class MediaTranscodeManager: ObservableObject {
                 return
             }
             do {
-                try await av2.encodeRawY4M(inputY4MURL: tempY4M, outputIVFURL: tempIVF, crf: request.quality.crfValue) { frac in
+                try await av2.encodeRawY4M(inputY4MURL: tempY4M, outputIVFURL: tempIVF, crf: request.quality.crfValue) { [weak self] frac in
                     Task { @MainActor [weak self] in
                         self?.updateJob(id: jobID) { $0.progress = frac }
                     }
