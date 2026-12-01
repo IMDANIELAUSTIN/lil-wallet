@@ -63,24 +63,17 @@ struct DolbyVisionProfileInfo: Sendable {
 }
 
 final class DolbyVisionMetadataProcessor: @unchecked Sendable {
-    private var hdrMetadataSession: VTHDRPerFrameMetadataGenerationSession?
+    #if !targetEnvironment(simulator)
+    private let hdrMetadataSession: VTHDRPerFrameMetadataGenerationSession?
+    #endif
 
     init() {
-        let options: [CFString: Any] = [
-            kVTHDRPerFrameMetadataGenerationOptionsKey_HDRFormats: [
-                kVTHDRPerFrameMetadataGenerationHDRFormatType_DolbyVision
-            ]
-        ]
-        var session: VTHDRPerFrameMetadataGenerationSession?
-        let status = VTHDRPerFrameMetadataGenerationSessionCreate(
-            kCFAllocatorDefault,
-            30.0,
-            options as CFDictionary,
-            &session
+        #if !targetEnvironment(simulator)
+        self.hdrMetadataSession = try? VTHDRPerFrameMetadataGenerationSession(
+            framesPerSecond: 30.0,
+            hdrFormats: [.dolbyVision]
         )
-        if status == noErr {
-            self.hdrMetadataSession = session
-        }
+        #endif
     }
 
     /// Attaches proper BT.2020 / PQ / HLG CoreVideo color-space attachments and optionally
@@ -103,8 +96,10 @@ final class DolbyVisionMetadataProcessor: @unchecked Sendable {
             CVBufferSetAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_2100_HLG, .shouldPropagate)
         }
 
+        #if !targetEnvironment(simulator)
         if generatePerFrameDolbyVision, let session = hdrMetadataSession {
-            _ = VTHDRPerFrameMetadataGenerationSessionAttachMetadata(session, pixelBuffer, true)
+            try? session.attachMetadata(to: pixelBuffer, sceneChange: true)
         }
+        #endif
     }
 }

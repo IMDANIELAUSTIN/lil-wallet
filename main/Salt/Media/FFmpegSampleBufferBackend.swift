@@ -15,6 +15,11 @@ import SaltMediaCore
 
 // MARK: - Tier 2: Real-Time FFmpeg + VideoToolbox SampleBuffer Backend
 
+private struct SampleBufferRendererBox: @unchecked Sendable {
+    let video: AVSampleBufferVideoRenderer
+    let audio: AVSampleBufferAudioRenderer
+}
+
 @MainActor
 final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
     var engineKind: DecodeEngineKind {
@@ -91,24 +96,26 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
             demuxQueue.async { [weak self] in
                 guard let self else { return }
                 let dec = SaltFFmpegDemuxDecoder()
-                var openError: NSError?
-                let ok = dec.open(
-                    withURLString: urlString,
-                    preferHardwareDecode: true,
-                    enableEAC3Passthrough: enableEAC3Passthrough,
-                    error: &openError
-                )
-                if ok, let summary = dec.summary {
-                    self.demuxer = dec
-                    self.isStopped = false
-                    self.isPausedState = false
-                    cont.resume(returning: .success(summary))
-                } else {
-                    cont.resume(returning: .failure(openError ?? NSError(
-                        domain: "com.astndsgn.salt.ffmpeg",
-                        code: -1,
-                        userInfo: [NSLocalizedDescriptionKey: "FFmpeg failed to open media."]
-                    )))
+                do {
+                    try dec.open(
+                        withURLString: urlString,
+                        preferHardwareDecode: true,
+                        enableEAC3Passthrough: enableEAC3Passthrough
+                    )
+                    if let summary = dec.summary {
+                        self.demuxer = dec
+                        self.isStopped = false
+                        self.isPausedState = false
+                        cont.resume(returning: .success(summary))
+                    } else {
+                        cont.resume(returning: .failure(NSError(
+                            domain: "com.astndsgn.salt.ffmpeg",
+                            code: -1,
+                            userInfo: [NSLocalizedDescriptionKey: "FFmpeg failed to open media."]
+                        )))
+                    }
+                } catch {
+                    cont.resume(returning: .failure(error))
                 }
             }
         }
@@ -185,8 +192,10 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
     }
 
     private func startDecodePump(hdrRange: HDRDynamicRange) {
-        let videoRenderer = displayLayer.sampleBufferRenderer
-        let audioRendererRef = audioRenderer
+        let renderers = SampleBufferRendererBox(
+            video: displayLayer.sampleBufferRenderer,
+            audio: audioRenderer
+        )
         let hasAudio = hasAudioRendererAttached
         let ac4Callback = ac4FrameConsumer
         let dvProc = dvProcessor
@@ -200,7 +209,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
                 }
 
                 // Pace packet decoding to match display/audio backpressure (~1.5s ahead max)
-                if !videoRenderer.isReadyForMoreMediaData && (!hasAudio || !audioRendererRef.isReadyForMoreMediaData) {
+                if !renderers.video.isReadyForMoreMediaData && (!hasAudio || !renderers.audio.isReadyForMoreMediaData) {
                     Thread.sleep(forTimeInterval: 0.008)
                     continue
                 }
@@ -218,7 +227,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
                             ptsSeconds: output.ptsSeconds,
                             durationSeconds: output.durationSeconds
                         ) {
-                            videoRenderer.enqueue(sampleBuffer)
+                            renderers.video.enqueue(sampleBuffer)
                         }
                     }
 
@@ -232,7 +241,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
                                 ptsSeconds: output.ptsSeconds,
                                 durationSeconds: output.durationSeconds
                             ) {
-                                videoRenderer.enqueue(sb)
+                                renderers.video.enqueue(sb)
                             }
                         }
                     }
@@ -246,7 +255,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
                             frameCount: Int(output.audioFrameCount),
                             ptsSeconds: output.ptsSeconds
                         ) {
-                            audioRendererRef.enqueue(sb)
+                            renderers.audio.enqueue(sb)
                         }
                     }
 
@@ -260,7 +269,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
                             ptsSeconds: output.ptsSeconds,
                             durationSeconds: output.durationSeconds
                         ) {
-                            audioRendererRef.enqueue(sb)
+                            renderers.audio.enqueue(sb)
                         }
                     }
 
@@ -330,7 +339,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
 
         demuxQueue.async { [weak self] in
             guard let self, let dec = self.demuxer else { return }
-            _ = dec.seek(toSeconds: clamped, error: nil)
+            try? dec.seek(toSeconds: clamped)
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.synchronizer.setRate(wasPlaying ? self.currentRate : 0, time: targetTime)
@@ -355,9 +364,9 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
         let currentPos = CMTimeGetSeconds(synchronizer.currentTime())
         demuxQueue.async { [weak self] in
             guard let self, let dec = self.demuxer else { return }
-            _ = dec.selectAudioStreamIndex(streamIndex, error: nil)
+            try? dec.selectAudioStreamIndex(streamIndex)
             if currentPos.isFinite {
-                _ = dec.seek(toSeconds: max(0, currentPos), error: nil)
+                try? dec.seek(toSeconds: max(0, currentPos))
             }
         }
         if hasAudioRendererAttached {
@@ -372,7 +381,7 @@ final class FFmpegSampleBufferBackend: MediaPlaybackBackend {
         callbacks?.onSubtitleChanged(nil)
         demuxQueue.async { [weak self] in
             guard let self, let dec = self.demuxer else { return }
-            _ = dec.selectSubtitleStreamIndex(target, error: nil)
+            try? dec.selectSubtitleStreamIndex(target)
         }
         callbacks?.onTracksUpdated(audioTracks, subtitleTracks, activeAudioStreamIndex, activeSubtitleStreamIndex)
     }

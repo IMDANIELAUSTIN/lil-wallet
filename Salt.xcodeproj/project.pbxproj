@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 56;
+	objectVersion = 60;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -11,7 +11,7 @@
 		861F66192753FEE1006E6295 /* AddWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F66182753FEE1006E6295 /* AddWalletView.swift */; };
 		861F661B27554F73006E6295 /* Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F661A27554F73006E6295 /* Helpers.swift */; };
 		861F661D2755522A006E6295 /* AvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F661C2755522A006E6295 /* AvatarView.swift */; };
-		862133072753E3E8002BD765 /* electroliteApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133062753E3E8002BD765 /* electroliteApp.swift */; };
+		862133072753E3E8002BD765 /* saltApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133062753E3E8002BD765 /* saltApp.swift */; };
 		862133092753E3E8002BD765 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133082753E3E8002BD765 /* ContentView.swift */; };
 		8621330B2753E3EA002BD765 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8621330A2753E3EA002BD765 /* Assets.xcassets */; };
 		8621330E2753E3EA002BD765 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 8621330D2753E3EA002BD765 /* Preview Assets.xcassets */; };
@@ -28,7 +28,7 @@
 		862133322753E4CA002BD765 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133312753E4CA002BD765 /* SettingsView.swift */; };
 		862133342753E4D6002BD765 /* ActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133332753E4D6002BD765 /* ActivityView.swift */; };
 		862133362753E4E0002BD765 /* ScanQRView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133352753E4E0002BD765 /* ScanQRView.swift */; };
-		862133412753E4A1002BD765 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133402753E4A1002BD765 /* ChatView.swift */; };
+		862133412753E4A1002BD765 /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133402753E4A0002BD765 /* ChatView.swift */; };
 		862133432753E4A1002BD765 /* ChatCategoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133422753E4A0002BD765 /* ChatCategoryListView.swift */; };
 		862133452753E4A3002BD765 /* NewChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133442753E4A2002BD765 /* NewChatView.swift */; };
 		862133472753E4A5002BD765 /* ChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862133462753E4A4002BD765 /* ChatDetailView.swift */; };
@@ -76,6 +76,7 @@
 		86D0060827558000006E6295 /* MediaInspectorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060727558000006E6295 /* MediaInspectorSheet.swift */; };
 		86D0060A27558000006E6295 /* MediaEngineSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0060927558000006E6295 /* MediaEngineSettingsView.swift */; };
 		86D0070227558000006E6295 /* SaltMediaEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0070127558000006E6295 /* SaltMediaEngineTests.swift */; };
+		86E0000227559000006E6295 /* Salt.icon in Resources */ = {isa = PBXBuildFile; fileRef = 86E0000127559000006E6295 /* Salt.icon */; };
 		86F4D61927694FC3005094BE /* Data.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F4D61827694FC3005094BE /* Data.swift */; };
 /* End PBXBuildFile section */
 
@@ -95,7 +96,7 @@
 		861F661A27554F73006E6295 /* Helpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Helpers.swift; sourceTree = "<group>"; };
 		861F661C2755522A006E6295 /* AvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvatarView.swift; sourceTree = "<group>"; };
 		862133032753E3E8002BD765 /* Salt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Salt.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		862133062753E3E8002BD765 /* electroliteApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = electroliteApp.swift; sourceTree = "<group>"; };
+		862133062753E3E8002BD765 /* saltApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = saltApp.swift; sourceTree = "<group>"; };
 		862133082753E3E8002BD765 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8621330A2753E3EA002BD765 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		8621330D2753E3EA002BD765 /* Preview Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Preview Assets.xcassets"; sourceTree = "<group>"; };
@@ -139,7 +140,7 @@
 		86C0002427557000006E6295 /* MiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayer.swift; sourceTree = "<group>"; };
 		86C0002627557000006E6295 /* ExpandedPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpandedPlayer.swift; sourceTree = "<group>"; };
 		86C0002827557000006E6295 /* PlayerContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerContainer.swift; sourceTree = "<group>"; };
-		86D0000127558000006E6295 /* SaltMedia.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Configuration/SaltMedia.xcconfig; sourceTree = "<group>"; };
+		86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Configuration/SaltMedia.xcconfig; sourceTree = "<group>"; };
 		86D0010127558000006E6295 /* MediaFormatCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaFormatCatalog.swift; sourceTree = "<group>"; };
 		86D0010327558000006E6295 /* MediaProbeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaProbeService.swift; sourceTree = "<group>"; };
 		86D0010527558000006E6295 /* PlaybackBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackBackend.swift; sourceTree = "<group>"; };
@@ -163,6 +164,7 @@
 		86D0060927558000006E6295 /* MediaEngineSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaEngineSettingsView.swift; sourceTree = "<group>"; };
 		86D0070127558000006E6295 /* SaltMediaEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltMediaEngineTests.swift; sourceTree = "<group>"; };
 		86D0900227558000006E6295 /* SaltTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SaltTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		86E0000127559000006E6295 /* Salt.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Salt.icon; sourceTree = "<group>"; };
 		86F4D61827694FC3005094BE /* Data.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Data.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -209,7 +211,7 @@
 		862132FA2753E3E8002BD765 = {
 			isa = PBXGroup;
 			children = (
-				86D0000127558000006E6295 /* SaltMedia.xcconfig */,
+				86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */,
 				862133052753E3E8002BD765 /* main/Salt */,
 				86D0070027558000006E6295 /* SaltTests */,
 				862133042753E3E8002BD765 /* Products */,
@@ -232,9 +234,10 @@
 				86C0000127557000006E6295 /* Media */,
 				8621331E2753E458002BD765 /* Components */,
 				8621331B2753E42F002BD765 /* Views */,
-				862133062753E3E8002BD765 /* electroliteApp.swift */,
+				862133062753E3E8002BD765 /* saltApp.swift */,
 				862133082753E3E8002BD765 /* ContentView.swift */,
 				8621330A2753E3EA002BD765 /* Assets.xcassets */,
+				86E0000127559000006E6295 /* Salt.icon */,
 				8621330F2753E3EA002BD765 /* Persistence.swift */,
 				862133112753E3EA002BD765 /* ElectroLite.xcdatamodeld */,
 				86C0000327557000006E6295 /* Info.plist */,
@@ -497,6 +500,7 @@
 			files = (
 				8621330E2753E3EA002BD765 /* Preview Assets.xcassets in Resources */,
 				8621330B2753E3EA002BD765 /* Assets.xcassets in Resources */,
+				86E0000227559000006E6295 /* Salt.icon in Resources */,
 				86A000052753E3EA002BD765 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -528,7 +532,7 @@
 				862133412753E4A1002BD765 /* ChatView.swift in Sources */,
 				862133102753E3EA002BD765 /* Persistence.swift in Sources */,
 				862133092753E3E8002BD765 /* ContentView.swift in Sources */,
-				862133072753E3E8002BD765 /* electroliteApp.swift in Sources */,
+				862133072753E3E8002BD765 /* saltApp.swift in Sources */,
 				861F661B27554F73006E6295 /* Helpers.swift in Sources */,
 				861F66192753FEE1006E6295 /* AddWalletView.swift in Sources */,
 				861F66172753F0F5006E6295 /* WalletsView.swift in Sources */,
@@ -724,9 +728,9 @@
 		};
 		862133172753E3EA002BD765 /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 86D0000127558000006E6295 /* SaltMedia.xcconfig */;
+			baseConfigurationReference = 86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Salt;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -737,6 +741,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Salt;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -761,9 +767,9 @@
 		};
 		862133182753E3EA002BD765 /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 86D0000127558000006E6295 /* SaltMedia.xcconfig */;
+			baseConfigurationReference = 86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Salt;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -774,6 +780,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Salt;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

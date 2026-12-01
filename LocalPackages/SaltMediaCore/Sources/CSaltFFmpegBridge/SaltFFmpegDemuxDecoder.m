@@ -7,6 +7,44 @@
 //
 
 #import "SaltFFmpegDemuxDecoder.h"
+#import <VideoToolbox/VideoToolbox.h>
+
+static NSErrorDomain const SaltFFmpegErrorDomain = @"com.astndsgn.salt.ffmpeg";
+
+@implementation SaltFFmpegTrackSummary
+@end
+
+@implementation SaltFFmpegChapterSummary
+@end
+
+@implementation SaltFFmpegMediaSummary
+@end
+
+@implementation SaltFFmpegDecodedOutput
+
+- (void)setPixelBuffer:(CVPixelBufferRef)pixelBuffer {
+    if (_pixelBuffer == pixelBuffer) {
+        return;
+    }
+    if (_pixelBuffer != NULL) {
+        CVPixelBufferRelease(_pixelBuffer);
+    }
+    _pixelBuffer = pixelBuffer != NULL ? CVPixelBufferRetain(pixelBuffer) : NULL;
+}
+
+- (void)dealloc {
+    if (_pixelBuffer != NULL) {
+        CVPixelBufferRelease(_pixelBuffer);
+        _pixelBuffer = NULL;
+    }
+}
+
+@end
+
+@implementation SaltFFmpegTranscodeStatistics
+@end
+
+#if SALT_FFMPEG_ENABLED
 
 #include <libavformat/avformat.h>
 #include <libavcodec/avcodec.h>
@@ -23,13 +61,10 @@
 #include <libswresample/swresample.h>
 #include <libswscale/swscale.h>
 
-#import <VideoToolbox/VideoToolbox.h>
 #import <ffmpegkit/FFmpegKit.h>
 #import <ffmpegkit/FFmpegKitConfig.h>
 #import <ffmpegkit/FFprobeKit.h>
 #import <ffmpegkit/ReturnCode.h>
-
-static NSErrorDomain const SaltFFmpegErrorDomain = @"com.astndsgn.salt.ffmpeg";
 
 static NSString *SaltFFmpegErrorString(int errnum) {
     char buf[256] = {0};
@@ -101,39 +136,6 @@ static NSString *SaltStripASSFormatting(NSString *raw) {
     working = [working stringByReplacingOccurrencesOfString:@"\\h" withString:@" "];
     return [working stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
 }
-
-@implementation SaltFFmpegTrackSummary
-@end
-
-@implementation SaltFFmpegChapterSummary
-@end
-
-@implementation SaltFFmpegMediaSummary
-@end
-
-@implementation SaltFFmpegDecodedOutput
-
-- (void)setPixelBuffer:(CVPixelBufferRef)pixelBuffer {
-    if (_pixelBuffer == pixelBuffer) {
-        return;
-    }
-    if (_pixelBuffer != NULL) {
-        CVPixelBufferRelease(_pixelBuffer);
-    }
-    _pixelBuffer = pixelBuffer != NULL ? CVPixelBufferRetain(pixelBuffer) : NULL;
-}
-
-- (void)dealloc {
-    if (_pixelBuffer != NULL) {
-        CVPixelBufferRelease(_pixelBuffer);
-        _pixelBuffer = NULL;
-    }
-}
-
-@end
-
-@implementation SaltFFmpegTranscodeStatistics
-@end
 
 // MARK: - Demux / Decoder Implementation
 
@@ -1083,3 +1085,115 @@ static NSString *SaltStripASSFormatting(NSString *raw) {
 }
 
 @end
+
+#else
+
+@interface SaltFFmpegDemuxDecoder ()
+@property (nonatomic, strong, readwrite, nullable) SaltFFmpegMediaSummary *summary;
+@property (nonatomic, assign, readwrite) BOOL isOpen;
+@property (nonatomic, assign, readwrite) BOOL enableEAC3Passthrough;
+@end
+
+@implementation SaltFFmpegDemuxDecoder
+
++ (void)registerSupplementalHardwareDecoders {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        if (@available(iOS 26.2, *)) {
+            VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9);
+            VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_AV1);
+        }
+    });
+}
+
+- (BOOL)openWithURLString:(NSString *)urlString
+     preferHardwareDecode:(BOOL)preferHardware
+    enableEAC3Passthrough:(BOOL)enableEAC3Passthrough
+                    error:(NSError * _Nullable * _Nullable)error {
+    (void)urlString;
+    (void)preferHardware;
+    self.enableEAC3Passthrough = enableEAC3Passthrough;
+    self.isOpen = NO;
+    self.summary = nil;
+    if (error) {
+        *error = [NSError errorWithDomain:SaltFFmpegErrorDomain
+                                     code:-100
+                                 userInfo:@{NSLocalizedDescriptionKey: @"FFmpeg runtime is not bundled in this build. Run Scripts/build-ffmpeg-ios.sh to enable FFmpeg playback."}];
+    }
+    return NO;
+}
+
+- (SaltFFmpegDecodedOutput *)readNextOutputWithError:(NSError * _Nullable * _Nullable)error {
+    (void)error;
+    SaltFFmpegDecodedOutput *eof = [[SaltFFmpegDecodedOutput alloc] init];
+    eof.kind = SaltFFmpegOutputKindEOF;
+    return eof;
+}
+
+- (BOOL)seekToSeconds:(double)seconds error:(NSError * _Nullable * _Nullable)error {
+    (void)seconds;
+    (void)error;
+    return NO;
+}
+
+- (BOOL)selectAudioStreamIndex:(NSInteger)streamIndex error:(NSError * _Nullable * _Nullable)error {
+    (void)streamIndex;
+    (void)error;
+    return NO;
+}
+
+- (BOOL)selectSubtitleStreamIndex:(NSInteger)streamIndex error:(NSError * _Nullable * _Nullable)error {
+    (void)streamIndex;
+    (void)error;
+    return NO;
+}
+
+- (void)close {
+    self.isOpen = NO;
+    self.summary = nil;
+}
+
+@end
+
+@implementation SaltFFmpegToolkit
+
++ (NSString *)ffmpegVersionString {
+    return @"Native AVFoundation (FFmpeg Not Bundled)";
+}
+
++ (NSArray<NSString *> *)availableCodecCapabilities {
+    return @[];
+}
+
++ (void)probeJSONForInput:(NSString *)inputPathOrURL
+               completion:(void (^)(NSString * _Nullable jsonOutput, NSError * _Nullable error))completion {
+    (void)inputPathOrURL;
+    NSError *err = [NSError errorWithDomain:SaltFFmpegErrorDomain
+                                       code:-100
+                                   userInfo:@{NSLocalizedDescriptionKey: @"FFprobe runtime is not bundled in this build."}];
+    completion(nil, err);
+}
+
++ (long)executeAsyncWithArguments:(NSArray<NSString *> *)arguments
+                       onProgress:(void (^ _Nullable)(SaltFFmpegTranscodeStatistics *stats))progressHandler
+                            onLog:(void (^ _Nullable)(NSString *message))logHandler
+                       onComplete:(void (^)(BOOL success, BOOL cancelled, NSInteger returnCode, NSString * _Nullable outputLog))completionHandler {
+    (void)arguments;
+    (void)progressHandler;
+    (void)logHandler;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        completionHandler(NO, NO, -100, @"FFmpeg runtime is not bundled in this build. Run Scripts/build-ffmpeg-ios.sh to enable on-device encoding.");
+    });
+    return 0;
+}
+
++ (void)cancelSession:(long)sessionId {
+    (void)sessionId;
+}
+
++ (void)cancelAllSessions {
+}
+
+@end
+
+#endif

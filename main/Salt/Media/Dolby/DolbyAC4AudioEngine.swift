@@ -174,11 +174,12 @@ private final class DAASchedulerCore: @unchecked Sendable {
             let isFinalFrame = !usesRawFrameMode && currentFrameIndex >= parser.frameCount && decoder.isReadyToDecode()
             if isFinalFrame {
                 playerNode.scheduleBuffer(outputBuffer, at: nil, options: options, completionCallbackType: .dataPlayedBack) { [weak self] _ in
-                    self?.queue.async {
-                        self?.isSchedulingActive = false
-                        self?.playerNode.pause()
+                    guard let core = self else { return }
+                    core.queue.async {
+                        core.isSchedulingActive = false
+                        core.playerNode.pause()
                     }
-                    self?.onPlaybackEnded?()
+                    core.onPlaybackEnded?()
                 }
             } else {
                 playerNode.scheduleBuffer(outputBuffer, at: nil, options: options)
@@ -239,19 +240,21 @@ final class DolbyAC4AudioEngine: ObservableObject {
 
     init() {
         core.onProgressUpdate = { [weak self] progress, latency in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.currentTime = progress
-                if self.status.latencySamples != latency {
-                    self.refreshSDKStatus(active: self.status.isActiveForCurrentItem)
+            let engine = self
+            Task { @MainActor in
+                guard let engine else { return }
+                engine.currentTime = progress
+                if engine.status.latencySamples != latency {
+                    engine.refreshSDKStatus(active: engine.status.isActiveForCurrentItem)
                 }
             }
         }
         core.onPlaybackEnded = { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.isPlaying = false
-                self.onEnded?()
+            let engine = self
+            Task { @MainActor in
+                guard let engine else { return }
+                engine.isPlaying = false
+                engine.onEnded?()
             }
         }
 
@@ -281,7 +284,7 @@ final class DolbyAC4AudioEngine: ObservableObject {
 
         let isHeadphone = audioSystem.endpoint == .headphones
         let virtualize = isVirtualized && audioSystem.isEndpointSupportedForBinaural
-        guard core.decoder.createDecoder(for: .AC4Simple, isHeadphone: isHeadphone, isVirtualized: virtualize) else {
+        guard core.decoder.createDecoder(for: .ac4Simple, isHeadphone: isHeadphone, isVirtualized: virtualize) else {
             refreshSDKStatus(active: false)
             return false
         }
@@ -317,7 +320,7 @@ final class DolbyAC4AudioEngine: ObservableObject {
 
         let isHeadphone = audioSystem.endpoint == .headphones
         let virtualize = isVirtualized && audioSystem.isEndpointSupportedForBinaural
-        guard core.decoder.createDecoder(for: .AC4Raw, isHeadphone: isHeadphone, isVirtualized: virtualize) else {
+        guard core.decoder.createDecoder(for: .ac4Raw, isHeadphone: isHeadphone, isVirtualized: virtualize) else {
             refreshSDKStatus(active: false)
             return false
         }
