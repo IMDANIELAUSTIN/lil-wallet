@@ -1,3 +1,4 @@
+import Observation
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -102,6 +103,214 @@ public extension View {
     /// Re-enables the native interactive edge-swipe pop gesture when `.navigationBarBackButtonHidden(true)` is active.
     func restoresSwipeBackGesture() -> some View {
         background(NavigationPopGestureEnabler())
+    }
+
+    /// Tracks scroll distance from the bottom edge of a SwiftUI `ScrollView` with hysteresis
+    /// and zero per-frame view invalidations by coalescing continuous offsets into discrete zones.
+    func trackScrollToBottom(
+        _ state: LiquidGlassScrollToBottomState,
+        showThreshold: CGFloat = 260,
+        hideThreshold: CGFloat = 80,
+        minScrollableRange: CGFloat = 48
+    ) -> some View {
+        onScrollGeometryChange(for: ScrollBottomZone.self) { geometry in
+            let scrollableRange = max(
+                0,
+                geometry.contentSize.height
+                    + geometry.contentInsets.top
+                    + geometry.contentInsets.bottom
+                    - geometry.containerSize.height
+            )
+            guard scrollableRange > minScrollableRange else {
+                return .notScrollable
+            }
+            let maxOffsetY = geometry.contentSize.height
+                + geometry.contentInsets.bottom
+                - geometry.containerSize.height
+            let distanceFromBottom = max(0, maxOffsetY - geometry.contentOffset.y)
+
+            if distanceFromBottom > showThreshold {
+                return .scrolledUp
+            } else if distanceFromBottom <= hideThreshold {
+                return .atBottom
+            } else {
+                return .hysteresisBand
+            }
+        } action: { _, zone in
+            let nextVisible: Bool? = switch zone {
+            case .notScrollable, .atBottom: false
+            case .scrolledUp: true
+            case .hysteresisBand: nil
+            }
+            if let nextVisible, nextVisible != state.isVisible {
+                state.isVisible = nextVisible
+            }
+            if zone == .atBottom || zone == .notScrollable, state.unreadCount != 0 {
+                state.unreadCount = 0
+            }
+        }
+    }
+}
+
+// MARK: - Liquid Glass Scroll-to-Bottom Button
+
+/// Isolated `@Observable` holder so scroll-threshold flips invalidate only the floating button,
+/// never the parent conversation view or message rows during 120Hz scrolling.
+@MainActor
+@Observable
+public final class LiquidGlassScrollToBottomState {
+    public var isVisible: Bool = false
+    public var unreadCount: Int = 0
+
+    public init() {}
+
+    public func update(
+        distanceFromBottom: CGFloat,
+        canScroll: Bool,
+        showThreshold: CGFloat = 260,
+        hideThreshold: CGFloat = 80
+    ) {
+        let shouldShow: Bool
+        if !canScroll {
+            shouldShow = false
+        } else if isVisible {
+            shouldShow = distanceFromBottom > hideThreshold
+        } else {
+            shouldShow = distanceFromBottom > showThreshold
+        }
+
+        if shouldShow != isVisible {
+            isVisible = shouldShow
+        }
+        if !shouldShow && unreadCount != 0 {
+            unreadCount = 0
+        }
+    }
+
+    public func reset() {
+        if isVisible { isVisible = false }
+        if unreadCount != 0 { unreadCount = 0 }
+    }
+}
+
+private enum ScrollBottomZone: Equatable, Sendable {
+    case notScrollable
+    case atBottom
+    case hysteresisBand
+    case scrolledUp
+}
+
+/// Floating circular Liquid Glass (`arrow.down`) scroll-to-bottom button centered horizontally
+/// along the bottom edge above the chat composer, accessory bars, or keyboard.
+public struct LiquidGlassScrollToBottomButton: View {
+    public let state: LiquidGlassScrollToBottomState
+    public var bottomPadding: CGFloat
+    public var accessibilityLabelText: String
+    public var accessibilityHintText: String
+    public var badgeTint: Color
+    public var action: () -> Void
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    public init(
+        state: LiquidGlassScrollToBottomState,
+        bottomPadding: CGFloat = 12,
+        accessibilityLabel: String = "Scroll to latest messages",
+        accessibilityHint: String = "Returns to the bottom of the conversation",
+        badgeTint: Color = .accentColor,
+        action: @escaping () -> Void
+    ) {
+        self.state = state
+        self.bottomPadding = bottomPadding
+        self.accessibilityLabelText = accessibilityLabel
+        self.accessibilityHintText = accessibilityHint
+        self.badgeTint = badgeTint
+        self.action = action
+    }
+
+    private var transitionAnimation: Animation {
+        reduceMotion
+            ? .easeInOut(duration: 0.18)
+            : .spring(response: 0.34, dampingFraction: 0.78)
+    }
+
+    private var buttonTransition: AnyTransition {
+        if reduceMotion {
+            return .opacity
+        }
+        return .asymmetric(
+            insertion: .scale(scale: 0.72)
+                .combined(with: .opacity)
+                .combined(with: .offset(y: 12)),
+            removal: .scale(scale: 0.82)
+                .combined(with: .opacity)
+                .combined(with: .offset(y: 8))
+        )
+    }
+
+    private var computedAccessibilityLabel: String {
+        if state.unreadCount > 0 {
+            let noun = state.unreadCount == 1 ? "new message" : "new messages"
+            return "Scroll to \(state.unreadCount) \(noun)"
+        }
+        return accessibilityLabelText
+    }
+
+    public var body: some View {
+        Group {
+            if state.isVisible {
+                Button {
+                    OrchardMotion.HapticStyle.light.fire()
+                    action()
+                } label: {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 40, height: 40)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .applySaltLiquidGlassScrollCircle(reduceTransparency: reduceTransparency)
+                .shadow(color: .black.opacity(0.14), radius: 10, y: 4)
+                .overlay(alignment: .topTrailing) {
+                    if state.unreadCount > 0 {
+                        Text(state.unreadCount > 99 ? "99+" : "\(state.unreadCount)")
+                            .font(.system(size: 10, weight: .bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 5)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(badgeTint, in: .capsule)
+                            .offset(x: 4, y: -4)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .keepsKeyboardActiveOnTap()
+                .transition(buttonTransition)
+                .accessibilityLabel(computedAccessibilityLabel)
+                .accessibilityHint(accessibilityHintText)
+            }
+        }
+        .padding(.bottom, bottomPadding)
+        .animation(transitionAnimation, value: state.isVisible)
+        .animation(transitionAnimation, value: state.unreadCount)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func applySaltLiquidGlassScrollCircle(reduceTransparency: Bool) -> some View {
+        if reduceTransparency {
+            self
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: .circle)
+                .overlay {
+                    Circle()
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                }
+        } else {
+            self.glassEffect(.regular.interactive(), in: .circle)
+        }
     }
 }
 

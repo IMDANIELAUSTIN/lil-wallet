@@ -317,6 +317,7 @@ public struct ChatDetailView: View {
 
     private let bottomAnchorID = "chat_bottom_anchor"
     @State private var scrollID = UUID()
+    @State private var scrollToBottomState = LiquidGlassScrollToBottomState()
 
     private var scheduledAccent: Color { OrchardDesign.Colors.imessageBlue }
 
@@ -373,6 +374,17 @@ public struct ChatDetailView: View {
             }
             .id(scrollID)
             .defaultScrollAnchor(CommandLine.arguments.contains("-testScrollTop") ? .top : .bottom)
+            .trackScrollToBottom(scrollToBottomState)
+            .overlay(alignment: .bottom) {
+                LiquidGlassScrollToBottomButton(state: scrollToBottomState, bottomPadding: 12) {
+                    withAnimation(OrchardMotion.standard) {
+                        proxy.scrollTo(bottomAnchorID, anchor: .bottom)
+                    }
+                }
+            }
+            .onChange(of: thread.id) { _, _ in
+                scrollToBottomState.reset()
+            }
             .textSelection(.enabled)
             .scrollEdgeEffectHidden(true, for: .bottom)
             .scrollDismissesKeyboard(.interactively)
