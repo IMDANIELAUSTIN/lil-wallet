@@ -6,11 +6,14 @@
 //
 
 import SwiftUI
+import Charts
 
 struct CryptoDetailView: View {
     @Environment(\.colorScheme) var colorScheme
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
+    @State private var chartSeries: MarketAssetSeries?
+    @State private var chartRange: MarketTimeRange = .oneMonth
     let token: Token
     
     var body: some View {
@@ -46,6 +49,58 @@ struct CryptoDetailView: View {
                     Color(.systemBackground)
             )
             
+            Section(content: {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let chartSeries, !chartSeries.candles.isEmpty {
+                        Chart(chartSeries.candles) { candle in
+                            AreaMark(
+                                x: .value("Date", candle.date),
+                                y: .value("Price", candle.close)
+                            )
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [appearance.getAppColor().opacity(0.28), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            LineMark(
+                                x: .value("Date", candle.date),
+                                y: .value("Price", candle.close)
+                            )
+                            .foregroundStyle(appearance.getAppColor())
+                            .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .interpolationMethod(.monotone)
+                        }
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(height: 170)
+                    } else {
+                        ProgressView()
+                            .frame(maxWidth: .infinity, minHeight: 140)
+                    }
+
+                    HStack(spacing: 6) {
+                        ForEach(MarketTimeRange.allCases) { range in
+                            Button(range.rawValue) {
+                                chartRange = range
+                            }
+                            .font(.system(.caption2, design: appFont).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(
+                                chartRange == range ? appearance.getAppColor().opacity(0.18) : Color.primary.opacity(0.06),
+                                in: Capsule()
+                            )
+                            .foregroundStyle(chartRange == range ? appearance.getAppColor() : .secondary)
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.vertical, 8)
+            }, header: {
+                Text("Price History")
+            })
+
             Section(content: {
                 HStack {
                     Text("Today")
@@ -97,6 +152,14 @@ struct CryptoDetailView: View {
         .navigationTitle(token.name)
         .navigationBarTitleDisplayMode(.inline)
         .fontDesign(appFont)
+        .task(id: chartRange) {
+            chartSeries = await MarketDataService.shared.fetchSingleSeries(
+                symbol: token.symbol,
+                name: token.name,
+                assetClass: .crypto,
+                range: chartRange
+            )
+        }
     }
 }
 

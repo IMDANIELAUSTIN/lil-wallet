@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "salt-wallet-backend",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-09",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.2
+    }
+  },
+  "vars": {
+    "IOS_BUNDLE_ID": "com.astndsgn.salt",
+    "APPLE_TEAM_ID": "RK2U8A9MJV",
+    "APNS_ENVIRONMENT": "sandbox"
+  },
+  "d1_databases": [
+    {
+      "binding": "SALT_DB",
+      "database_name": "salt-wallet-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "MARKETS_KV",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "USER_STATUS_DO",
+        "class_name": "UserStatusDurableObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["UserStatusDurableObject"]
+    }
+  ]
+}

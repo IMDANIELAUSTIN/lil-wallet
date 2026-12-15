@@ -11,7 +11,9 @@ import CoreData
 struct SettingsView: View {
     @Binding var showSettingsView: Bool
     @AppStorage("currentWalletAddress") private var currentWalletAddress: String = ""
-    @AppStorage("openSeaAPIKey") private var openSeaAPIKey: String = ""
+    @State private var contactsStore = ContactBookStore.shared
+    @State private var networkEnvironment: SaltNetworkEnvironment = SaltBackendConfig.networkEnvironment
+    @State private var backendBaseURL: String = SaltBackendConfig.baseURLString
     @Environment(\.managedObjectContext) private var viewContext
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
@@ -20,6 +22,7 @@ struct SettingsView: View {
     @Environment(\.colorScheme) var colorScheme
     @AppStorage("appColor") private var appColor = AppColor.monochrome
     @AppStorage("appFont") private var appFont = AppFont.rounded
+    @State private var iconManager = AppIconManager.shared
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.createdAt, ascending: true)],
         animation: .default)
@@ -110,20 +113,105 @@ struct SettingsView: View {
                                 .font(.system(.body, design: $0.font))
                         }
                     }
+
+                    NavigationLink {
+                        AppIconPickerView()
+                            .environmentObject(appearance)
+                    } label: {
+                        HStack(spacing: 12) {
+                            Text("App Icon")
+                                .font(.system(.body, design: appFont))
+                                .foregroundStyle(Color.appPrimary)
+                            Spacer()
+                            Text(iconManager.currentIcon.displayName)
+                                .font(.system(.subheadline, design: appFont))
+                                .foregroundStyle(.secondary)
+                            Image(iconManager.currentIcon.previewImageName)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 28, height: 28)
+                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(.primary.opacity(0.12), lineWidth: 0.5)
+                                )
+                        }
+                    }
                 }, header: {
                     Text("Appearance")
                 })
                 
-                Section(content: {
-                    SecureField("Optional OpenSea v2 API Key", text: $openSeaAPIKey)
-                        .font(.system(.body, design: appFont))
+                Section {
+                    NavigationLink {
+                        ContactBookView()
+                            .environmentObject(appearance)
+                    } label: {
+                        HStack {
+                            Image(systemName: "person.2.badge.key.fill")
+                                .foregroundStyle(appearance.getAppColor())
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Contact Book")
+                                    .font(.system(.body, design: appFont))
+                                Text("Verified P2PK recipients for eCash Checks")
+                                    .font(.system(.caption, design: appFont))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("\(contactsStore.contacts.count)")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Trusted Contacts & eCash Checks")
+                }
+
+                Section {
+                    Picker("Network Environment", selection: $networkEnvironment) {
+                        ForEach(SaltNetworkEnvironment.allCases) { env in
+                            Text(env.displayName).tag(env)
+                        }
+                    }
+                    .font(.system(.body, design: appFont))
+                    .onChange(of: networkEnvironment) { _, newValue in
+                        SaltBackendConfig.networkEnvironment = newValue
+                        BitcoinWalletService.shared.syncWithGlobalEnvironment(newValue)
+                        CashuWalletService.shared.syncWithGlobalEnvironment(newValue)
+                        EthereumWalletService.shared.selectedChain = newValue == .mainnet ? .mainnet : .sepolia
+                    }
+
+                    TextField("Backend Relay URL", text: $backendBaseURL)
+                        .font(.system(.caption, design: appFont))
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled(true)
-                }, header: {
-                    Text("NFT API")
-                }, footer: {
-                    Text("Uses demo objects automatically when no API key is configured.")
-                })
+                        .keyboardType(.URL)
+                        .onChange(of: backendBaseURL) { _, newValue in
+                            SaltBackendConfig.baseURLString = newValue
+                        }
+                } header: {
+                    Text("Network & Zero-Secret Relay")
+                } footer: {
+                    Text("NFT indexing, market series, and Circle gas sponsorship route through your Salt Cloudflare Worker without storing secret keys on iOS.")
+                }
+
+                let posture = HybridPQVault.shared.securityPosture()
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label(posture.storageProtectionLabel, systemImage: "lock.shield.fill")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                            .foregroundStyle(.primary)
+                        Label(posture.requestAuthLabel, systemImage: "checkmark.shield.fill")
+                            .font(.system(.caption, design: appFont))
+                            .foregroundStyle(.secondary)
+                        Text(posture.onChainRealityNote)
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    Text("Post-Quantum Security Posture")
+                }
                 
                 Section(content: {
                     NavigationLink {
@@ -253,6 +341,9 @@ struct SettingsView: View {
         }
         .tint(appearance.getAppColor())
         .fontDesign(appFont)
+        .onAppear {
+            iconManager.syncWithSystem()
+        }
         .onChange(of: appFont) {
             appearance.updateNavBarTypography()
         }

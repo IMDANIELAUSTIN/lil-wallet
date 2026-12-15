@@ -21,6 +21,10 @@ struct ContentView: View {
     @EnvironmentObject var mediaArchive: MediaArchiveStore
     @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showMoneyOrderSheet = false
+    @State private var incomingMoneyOrderURL: URL?
+    @State private var incomingPayCardPayload: MultiAddressPayCardPayload?
     @State private var timeRemaining = 3
     
     private let minDragTranslationForSwipe: CGFloat = 50
@@ -325,6 +329,40 @@ struct ContentView: View {
         .onAppear {
             appearance.updateNavBarTypography()
             handleDebugLaunchPlayerIfNeeded()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            switch newPhase {
+            case .active:
+                Task { await RealtimeStatusCoordinator.shared.reconcileStaleOnForegroundResume() }
+            case .background:
+                RealtimeStatusCoordinator.shared.disconnectSocket()
+            default:
+                break
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .saltMoneyOrderUniversalLink)) { note in
+            if let url = note.object as? URL {
+                incomingMoneyOrderURL = url
+                showMoneyOrderSheet = true
+            }
+        }
+        .sheet(isPresented: $showMoneyOrderSheet) {
+            ReceiveECashMoneyOrderSheet(initialUniversalLinkURL: incomingMoneyOrderURL)
+                .environmentObject(appearance)
+                .tint(appearance.getAppColor())
+                .fontDesign(appearance.getAppFont())
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .saltTapToPayCardLink)) { note in
+            if let cardPayload = note.object as? MultiAddressPayCardPayload {
+                incomingPayCardPayload = cardPayload
+            }
+        }
+        .sheet(item: $incomingPayCardPayload) { cardPayload in
+            TapToPayCardSheet(cardPayload: cardPayload)
+                .environmentObject(wallet)
+                .environmentObject(appearance)
+                .tint(appearance.getAppColor())
+                .fontDesign(appearance.getAppFont())
         }
         .task {
             try? await Task.sleep(for: .seconds(3))

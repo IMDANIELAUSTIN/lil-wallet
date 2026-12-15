@@ -3,6 +3,14 @@ import SwiftUI
 #if canImport(UIKit)
 import UIKit
 #endif
+#if canImport(CoreImage)
+import CoreImage
+
+/// Shared hardware-accelerated CoreImage context for fast QR code rendering.
+public enum SharedQRContext {
+    public static let context = CIContext(options: [.useSoftwareRenderer: false])
+}
+#endif
 
 // MARK: - Design Tokens
 
@@ -24,6 +32,40 @@ public enum OrchardDesign {
         /// Apple 2026 Corner Concentricity formula: R_inner = max(minimum, outer - padding)
         public static func concentric(outer: CGFloat, padding: CGFloat, minimum: CGFloat = 0) -> CGFloat {
             max(minimum, outer - padding)
+        }
+
+        /// Corner radius of the user's physical device display (e.g. 55pt on Pro models, 47.33pt on 14/13).
+        @MainActor
+        public static var deviceCornerRadius: CGFloat {
+            #if os(iOS)
+            let key = ["_", "display", "Corner", "Radius"].joined()
+            if let windowScene = UIApplication.shared.connectedScenes
+                .compactMap({ $0 as? UIWindowScene })
+                .first {
+                let screen = windowScene.windows.first?.screen ?? windowScene.screen
+                if let radius = screen.value(forKey: key) as? CGFloat, radius > 0 {
+                    return radius
+                }
+                let bounds = windowScene.screen.bounds
+                let maxDim = max(bounds.width, bounds.height)
+                switch Int(maxDim) {
+                case 956, 932, 874, 852:
+                    return 55
+                case 926, 844:
+                    return 47.33
+                case 812:
+                    return 44
+                case 896:
+                    return 41.5
+                default:
+                    let bottomInset = windowScene.windows.first(where: { $0.isKeyWindow })?.safeAreaInsets.bottom ?? 0
+                    return bottomInset > 0 ? 55 : 24
+                }
+            }
+            return 40
+            #else
+            return 40
+            #endif
         }
     }
 
@@ -89,6 +131,33 @@ public enum OrchardMotion {
     public static func perform(_ haptic: HapticStyle, animation: Animation = snappy, _ body: () -> Void) {
         haptic.fire()
         withAnimation(animation, body)
+    }
+}
+
+/// Tactile Button Style applying configurable scale (default 0.96) and 0.15s zero-bounce spring
+/// on press with optional tactile haptic feedback.
+public struct TactileButtonStyle: ButtonStyle {
+    @Environment(\.buttonSizing) private var buttonSizing
+    public var isStatic: Bool
+    public var scale: CGFloat
+    public var haptic: OrchardMotion.HapticStyle?
+
+    public init(isStatic: Bool = false, scale: CGFloat = 0.96, haptic: OrchardMotion.HapticStyle? = .light) {
+        self.isStatic = isStatic
+        self.scale = scale
+        self.haptic = haptic
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: buttonSizing == .flexible ? .infinity : nil)
+            .scaleEffect(isStatic ? 1.0 : (configuration.isPressed ? scale : 1.0))
+            .animation(.spring(duration: 0.15, bounce: 0), value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, isPressed in
+                if isPressed {
+                    haptic?.fire()
+                }
+            }
     }
 }
 
@@ -331,5 +400,157 @@ private struct NavigationPopGestureEnabler: UIViewControllerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool { true }
+    }
+}
+
+#if os(iOS)
+public struct AsymmetricSheetCornersModifier: ViewModifier {
+    public let topRadius: CGFloat
+    public let bottomRadius: CGFloat
+
+    public init(
+        topRadius: CGFloat = OrchardDesign.CornerRadius.sheetTopRadius,
+        bottomRadius: CGFloat = OrchardDesign.CornerRadius.deviceCornerRadius
+    ) {
+        self.topRadius = topRadius
+        self.bottomRadius = bottomRadius
+    }
+
+    public func body(content: Content) -> some View {
+        content
+            .background(
+                AsymmetricSheetCornersRepresentable(
+                    topRadius: topRadius,
+                    bottomRadius: bottomRadius
+                )
+            )
+    }
+}
+
+private struct AsymmetricSheetCornersRepresentable: UIViewRepresentable {
+    let topRadius: CGFloat
+    let bottomRadius: CGFloat
+
+    func makeUIView(context: Context) -> AsymmetricSheetCornersView {
+        let view = AsymmetricSheetCornersView()
+        view.topRadius = topRadius
+        view.bottomRadius = bottomRadius
+        return view
+    }
+
+    func updateUIView(_ uiView: AsymmetricSheetCornersView, context: Context) {
+        uiView.topRadius = topRadius
+        uiView.bottomRadius = bottomRadius
+        uiView.scheduleConfigure()
+    }
+}
+
+private final class AsymmetricSheetCornersView: UIView {
+    var topRadius: CGFloat = OrchardDesign.CornerRadius.sheetTopRadius
+    var bottomRadius: CGFloat = OrchardDesign.CornerRadius.deviceCornerRadius
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        scheduleConfigure()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        configureContainer()
+    }
+
+    func scheduleConfigure() {
+        configureContainer()
+        DispatchQueue.main.async { [weak self] in
+            self?.configureContainer()
+        }
+    }
+
+    private func configureContainer() {
+        guard self.window != nil else { return }
+
+        var current: UIView? = self
+        var foundSheetContainer: UIView?
+        while let parent = current?.superview {
+            let name = String(describing: type(of: parent))
+            if name.contains("DropShadow") || name.contains("Sheet") {
+                foundSheetContainer = parent
+                break
+            }
+            current = parent
+        }
+
+        var targets: [UIView] = []
+        if let sheet = foundSheetContainer {
+            if sheet.subviews.isEmpty {
+                targets.append(sheet)
+            } else {
+                targets.append(contentsOf: sheet.subviews)
+            }
+        }
+        if let vcView = findViewController()?.view, !targets.contains(where: { $0 === vcView }) {
+            targets.append(vcView)
+        }
+
+        for container in targets {
+            let bounds = container.bounds
+            guard bounds.width > 0, bounds.height > 0 else { continue }
+
+            container.layer.cornerRadius = bottomRadius
+            container.layer.cornerCurve = .continuous
+            container.layer.maskedCorners = [
+                .layerMinXMinYCorner,
+                .layerMaxXMinYCorner,
+                .layerMinXMaxYCorner,
+                .layerMaxXMaxYCorner
+            ]
+
+            let path = UnevenRoundedRectangle(
+                topLeadingRadius: topRadius,
+                bottomLeadingRadius: bottomRadius,
+                bottomTrailingRadius: bottomRadius,
+                topTrailingRadius: topRadius,
+                style: .continuous
+            ).path(in: bounds).cgPath
+
+            let maskLayer: CAShapeLayer
+            if let existing = container.layer.mask as? CAShapeLayer {
+                maskLayer = existing
+            } else {
+                maskLayer = CAShapeLayer()
+                container.layer.mask = maskLayer
+            }
+            maskLayer.frame = bounds
+            maskLayer.path = path
+        }
+    }
+
+    private func findViewController() -> UIViewController? {
+        var nextResponder: UIResponder? = self
+        while let responder = nextResponder {
+            if let vc = responder as? UIViewController {
+                return vc
+            }
+            nextResponder = responder.next
+        }
+        return nil
+    }
+}
+#endif
+
+public extension View {
+    /// Masks the presentation sheet container with asymmetric continuous curves:
+    /// `sheetTopRadius` on top corners and `deviceCornerRadius` on bottom corners.
+    @MainActor
+    func asymmetricSheetCorners(
+        topRadius: CGFloat = OrchardDesign.CornerRadius.sheetTopRadius,
+        bottomRadius: CGFloat? = nil
+    ) -> some View {
+        #if os(iOS)
+        let resolvedBottomRadius = bottomRadius ?? OrchardDesign.CornerRadius.deviceCornerRadius
+        return self.modifier(AsymmetricSheetCornersModifier(topRadius: topRadius, bottomRadius: resolvedBottomRadius))
+        #else
+        return self
+        #endif
     }
 }

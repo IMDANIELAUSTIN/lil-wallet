@@ -8,41 +8,20 @@
 
 import Foundation
 import CoreGraphics
-import SocketIO
 import Combine
 import SwiftUI
 
-private struct ParsedTokenPayload: Sendable {
-    let id: String
-    let name: String
-    let symbol: String
-    let quantity: String?
-    let priceValue: Double?
-    let relativeChange: Double?
-    let iconURL: String?
-}
-
-private struct ParsedTransactionPayload: Sendable {
-    let id: String
-    let token: ParsedTokenPayload?
-    let value: Double?
-    let price: Double?
-    let type: String
-    let minedAt: Int
-    let hash: String
-    let status: String
-    let blockNumber: Int
-    let addressFrom: String?
-    let addressTo: String?
-    let feeValue: Double?
-    let feePrice: Double?
+enum SaltAccountCustody: String, Codable, Sendable {
+    case watchOnly
+    case sovereign
 }
 
 @MainActor
 class Wallet: ObservableObject {
     @AppStorage("currentWalletAddress") var currentWalletAddress: String = ""
-    @AppStorage("openSeaAPIKey") var openSeaAPIKey: String = ""
+    @AppStorage("salt.networkEnvironment") var networkEnvironmentRaw: String = SaltNetworkEnvironment.testnet.rawValue
     @Published var network = Network()
+    @Published var custodyMode: SaltAccountCustody = .watchOnly
     @Published var value: Double = 0
     @Published var tokens: [Token] = []
     @Published var objects: [OpenSeaAsset] = []
@@ -67,7 +46,17 @@ class Wallet: ObservableObject {
     }()
     
     init() {
+        UserDefaults.standard.removeObject(forKey: "openSeaAPIKey")
         reload(reset: false, refresh: false)
+    }
+
+    var networkEnvironment: SaltNetworkEnvironment {
+        get { SaltNetworkEnvironment(rawValue: networkEnvironmentRaw) ?? .testnet }
+        set {
+            networkEnvironmentRaw = newValue.rawValue
+            SaltBackendConfig.networkEnvironment = newValue
+            objectWillChange.send()
+        }
     }
     
     func formatCurrency(value: Double) -> String {
@@ -169,7 +158,6 @@ class Wallet: ObservableObject {
         
         if refresh {
             network.disconnect()
-            // refresh wallet
             network.connect()
         }
         
@@ -181,219 +169,17 @@ class Wallet: ObservableObject {
             return
         }
         
-        // reload wallet after updating address
-        addressSocket.off(clientEvent: .connect)
-        addressSocket.on(clientEvent: .connect) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
-                self?.fetchAssets()
-            }
-        }
-        
-        if addressSocket.status == .connected {
-            self.fetchAssets()
-        } else {
-            network.connect()
-        }
-        
-        // Schedule fallback if legacy Zerion v4 socket does not respond within 3.5s
         self.fallbackTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: 3_500_000_000)
             guard let self = self, !Task.isCancelled else { return }
-            if refresh || self.loadingTokens || self.loadingPortfolio || self.loadingTransactions {
-                await self.fetchFallbackWalletData()
-            }
+            await self.fetchFallbackWalletData()
         }
         
         self.fetchObjects()
     }
     
     func fetchAssets() {
-        guard !self.currentWalletAddress.isEmpty else {
-            self.loadingTokens = false
-            self.loadingPortfolio = false
-            self.loadingTransactions = false
-            return
-        }
-        
-        addressSocket.emit("get", ["scope": ["assets", "portfolio", "transactions"], "payload": ["address": self.currentWalletAddress, "currency": "usd"]])
-
-        addressSocket.off("received address assets")
-        addressSocket.on("received address assets") { [weak self] data, _ in
-            var parsedTokens: [ParsedTokenPayload] = []
-            if let array = data as? [[String: Any]],
-               let firstDict = array.first,
-               let payload = firstDict["payload"] as? [String: Any],
-               let assets = payload["assets"] as? [String: Any] {
-                for asset in assets {
-                    guard let assetContainer = asset.value as? [String: Any],
-                          let assetData = assetContainer["asset"] as? [String: Any],
-                          let priceData = assetData["price"] as? [String: Any] else {
-                        continue
-                    }
-                    let id = (assetData["id"] as? String) ?? UUID().uuidString
-                    let name = (assetData["name"] as? String) ?? "Token"
-                    let symbol = (assetData["symbol"] as? String) ?? ""
-                    let quantity: String
-                    if let qStr = assetContainer["quantity"] as? String {
-                        quantity = qStr
-                    } else if let qNum = assetContainer["quantity"] as? NSNumber {
-                        quantity = qNum.stringValue
-                    } else {
-                        quantity = "0"
-                    }
-                    let priceValue = (priceData["value"] as? NSNumber)?.doubleValue
-                    let relativeChange = (priceData["relative_change_24h"] as? NSNumber)?.doubleValue
-                    let iconURL = assetData["icon_url"] as? String
-                    parsedTokens.append(
-                        ParsedTokenPayload(
-                            id: id,
-                            name: name,
-                            symbol: symbol,
-                            quantity: quantity,
-                            priceValue: priceValue,
-                            relativeChange: relativeChange,
-                            iconURL: iconURL
-                        )
-                    )
-                }
-            }
-            let finalTokens = parsedTokens
-            Task { @MainActor [weak self] in
-                guard let self = self, !finalTokens.isEmpty else { return }
-                let mappedTokens = finalTokens.map { item in
-                    Token(
-                        id: item.id,
-                        name: item.name,
-                        symbol: item.symbol,
-                        quantity: item.quantity,
-                        price: Price(
-                            value: item.priceValue ?? 0,
-                            relative_change: item.relativeChange ?? 0
-                        ),
-                        iconURL: item.iconURL
-                    )
-                }
-                withAnimation(.default) {
-                    self.tokens = self.applySavedTokenOrder(mappedTokens)
-                }
-                self.loadingTokens = false
-            }
-        }
-        
-        addressSocket.off("received address portfolio")
-        addressSocket.on("received address portfolio") { [weak self] data, _ in
-            var parsedTotal: Double? = nil
-            if let array = data as? [[String: Any]],
-               let firstDict = array.first,
-               let payload = firstDict["payload"] as? [String: Any],
-               let portfolio = payload["portfolio"] as? [String: Any],
-               let totalValue = portfolio["total_value"] as? NSNumber {
-                parsedTotal = totalValue.doubleValue
-            }
-            let finalTotal = parsedTotal
-            Task { @MainActor [weak self] in
-                guard let self = self, let finalTotal = finalTotal else { return }
-                withAnimation(.default) {
-                    self.value = finalTotal
-                }
-                self.loadingPortfolio = false
-            }
-        }
-        
-        addressSocket.off("received address transactions")
-        addressSocket.on("received address transactions") { [weak self] data, _ in
-            var parsedTransactions: [ParsedTransactionPayload] = []
-            if let array = data as? [[String: Any]],
-               let firstDict = array.first,
-               let payload = firstDict["payload"] as? [String: Any],
-               let transactions = payload["transactions"] as? [[String: Any]] {
-                for transactionData in transactions {
-                    let id = (transactionData["id"] as? String) ?? UUID().uuidString
-                    let changes = transactionData["changes"] as? [[String: Any]]
-                    let asset = changes?.first
-                    
-                    var parsedToken: ParsedTokenPayload? = nil
-                    if let assetObject = asset?["asset"] as? [String: Any] {
-                        parsedToken = ParsedTokenPayload(
-                            id: (assetObject["id"] as? String) ?? "0",
-                            name: (assetObject["name"] as? String) ?? "",
-                            symbol: (assetObject["symbol"] as? String) ?? "",
-                            quantity: nil,
-                            priceValue: nil,
-                            relativeChange: nil,
-                            iconURL: assetObject["icon_url"] as? String
-                        )
-                    }
-                    
-                    let value = (asset?["value"] as? NSNumber)?.doubleValue
-                    let price = (asset?["price"] as? NSNumber)?.doubleValue
-                    let type = (transactionData["type"] as? String) ?? "transfer"
-                    let minedAt = (transactionData["mined_at"] as? Int) ?? Int(Date().timeIntervalSince1970)
-                    let hash = (transactionData["hash"] as? String) ?? ""
-                    let status = (transactionData["status"] as? String) ?? "confirmed"
-                    let blockNumber = (transactionData["block_number"] as? Int) ?? 0
-                    let addressFrom = transactionData["address_from"] as? String
-                    let addressTo = transactionData["address_to"] as? String
-                    
-                    var feeVal: Double? = nil
-                    var feePr: Double? = nil
-                    if let feeObject = transactionData["fee"] as? [String: Any] {
-                        feeVal = (feeObject["value"] as? NSNumber)?.doubleValue
-                        feePr = (feeObject["price"] as? NSNumber)?.doubleValue
-                    }
-                    
-                    parsedTransactions.append(
-                        ParsedTransactionPayload(
-                            id: id,
-                            token: parsedToken,
-                            value: value,
-                            price: price,
-                            type: type,
-                            minedAt: minedAt,
-                            hash: hash,
-                            status: status,
-                            blockNumber: blockNumber,
-                            addressFrom: addressFrom,
-                            addressTo: addressTo,
-                            feeValue: feeVal,
-                            feePrice: feePr
-                        )
-                    )
-                }
-            }
-            let finalTransactions = parsedTransactions
-            Task { @MainActor [weak self] in
-                guard let self = self, !finalTransactions.isEmpty else { return }
-                self.transactions = finalTransactions.map { item in
-                    let tok: Token?
-                    if let t = item.token {
-                        tok = Token(id: t.id, name: t.name, symbol: t.symbol, quantity: nil, price: nil, iconURL: t.iconURL)
-                    } else {
-                        tok = nil
-                    }
-                    let feeObj: Fee?
-                    if item.feeValue != nil || item.feePrice != nil {
-                        feeObj = Fee(value: item.feeValue ?? 0, price: item.feePrice ?? 0)
-                    } else {
-                        feeObj = nil
-                    }
-                    return Transaction(
-                        id: item.id,
-                        token: tok,
-                        value: item.value,
-                        price: item.price,
-                        type: item.type,
-                        mined_at: item.minedAt,
-                        hash: item.hash,
-                        status: item.status,
-                        block_number: item.blockNumber,
-                        address_from: item.addressFrom,
-                        address_to: item.addressTo,
-                        fee: feeObj
-                    )
-                }
-                self.loadingTransactions = false
-            }
+        Task { @MainActor [weak self] in
+            await self?.fetchFallbackWalletData()
         }
     }
     
@@ -539,41 +325,22 @@ class Wallet: ObservableObject {
             self.loadingObjects = false
             return
         }
-        
-        let apiKey = self.openSeaAPIKey
+
         let address = self.currentWalletAddress
-        let urlString: String
-        if !apiKey.isEmpty {
-            urlString = "https://api.opensea.io/api/v2/chain/ethereum/account/\(address)/nfts?limit=50"
-        } else {
-            urlString = "https://api.opensea.io/api/v1/assets?limit=50&format=json&owner=\(address)"
-        }
-        
-        guard let url = URL(string: urlString) else {
-            self.objects = Self.demoObjects()
-            self.loadingObjects = false
-            return
-        }
-                
-        var request = URLRequest(url: url)
-        request.timeoutInterval = 5
-        if !apiKey.isEmpty {
-            request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-        }
-        
+        let chain = (networkEnvironment == .testnet) ? "sepolia" : "ethereum"
+        let path = "/v1/wallet/nfts?address=\(address)&chain=\(chain)"
+
         Task { @MainActor [weak self] in
-            guard let self = self else { return }
-            if let (data, _) = try? await URLSession.shared.data(for: request) {
-                if let decodedV1 = try? JSONDecoder().decode(OpenSeaAssetsResponse.self, from: data), !decodedV1.assets.isEmpty {
-                    self.objects = decodedV1.assets
-                    self.loadingObjects = false
-                    return
-                }
-                if let decodedV2 = try? JSONDecoder().decode(OpenSeaV2NFTsResponse.self, from: data), !decodedV2.nfts.isEmpty {
-                    self.objects = decodedV2.nfts.map { $0.toOpenSeaAsset() }
-                    self.loadingObjects = false
-                    return
-                }
+            guard let self else { return }
+            if SaltBackendConfig.isConfigured,
+               let decoded = try? await SaltBackendClient.shared.fetchGET(
+                   path: path,
+                   responseType: OpenSeaV2NFTsResponse.self
+               ),
+               !decoded.nfts.isEmpty {
+                self.objects = decoded.nfts.map { $0.toOpenSeaAsset() }
+                self.loadingObjects = false
+                return
             }
             self.objects = Self.demoObjects()
             self.loadingObjects = false
@@ -1268,33 +1035,19 @@ struct Transaction: Identifiable, Sendable {
     }
 }
 
-nonisolated(unsafe) let manager = SocketManager(
-    socketURL: URL(string: "wss://api-v4.zerion.io")!,
-    config: [
-        .log(false),
-        .extraHeaders(["Origin": "https://localhost:3000"]),
-        .forceWebsockets(true),
-        .connectParams(["api_token": "Demo.ukEVQp6L5vfgxcz4sBke7XvS873GMYHy"]),
-        .version(.two),
-        .secure(true)
-    ]
-)
-
-nonisolated(unsafe) let socket = manager.defaultSocket
-nonisolated(unsafe) let addressSocket = manager.socket(forNamespace: "/address")
-
 @MainActor
 class Network: ObservableObject {
+    @Published var isConnected: Bool = true
+
     init() {
         connect()
     }
-    
+
     func connect() {
-        addressSocket.connect()
+        isConnected = true
     }
-    
+
     func disconnect() {
-        addressSocket.disconnect()
-        addressSocket.removeAllHandlers()
+        isConnected = false
     }
 }

@@ -7,9 +7,57 @@
 
 import SwiftUI
 import CoreData
+import UIKit
+import UserNotifications
+
+final class SaltAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        application.registerForRemoteNotifications()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
+        didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
+    ) {
+        let tokenHex = deviceToken.map { String(format: "%02x", $0) }.joined()
+        Task {
+            await SaltBackendClient.shared.registerAPNsToken(tokenHex)
+        }
+    }
+
+    func application(
+        _ application: UIApplication,
+        didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+        fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
+    ) {
+        let txId = userInfo["txId"] as? String
+        let status = userInfo["status"] as? String
+        let chainTxHash = userInfo["chainTxHash"] as? String
+
+        if let status {
+            var payload: [String: String] = ["status": status]
+            if let txId { payload["txId"] = txId }
+            if let chainTxHash { payload["chainTxHash"] = chainTxHash }
+            NotificationCenter.default.post(
+                name: .saltRemoteTransferUpdate,
+                object: nil,
+                userInfo: payload
+            )
+            completionHandler(.newData)
+        } else {
+            completionHandler(.noData)
+        }
+    }
+}
 
 @main
 struct SaltApp: App {
+    @UIApplicationDelegateAdaptor(SaltAppDelegate.self) private var appDelegate
     @StateObject private var appearance = Appearance()
     @StateObject private var wallet = Wallet()
     @StateObject private var mediaPlayer = MediaPlayerManager()
@@ -30,12 +78,28 @@ struct SaltApp: App {
                     transcodeManager.archiveStore = mediaArchive
                 }
                 .onOpenURL { incomingURL in
-                    handleIncomingMediaURL(incomingURL)
+                    handleIncomingURL(incomingURL)
+                }
+                .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                    if let webURL = activity.webpageURL {
+                        handleIncomingURL(webURL)
+                    }
                 }
         }
     }
 
-    private func handleIncomingMediaURL(_ url: URL) {
+    private func handleIncomingURL(_ url: URL) {
+        if let payCardPayload = MultiAddressNFCCardCodec.decodeUniversalLink(url) {
+            NotificationCenter.default.post(name: .saltTapToPayCardLink, object: payCardPayload)
+            return
+        }
+        let lowerPath = url.path.lowercased()
+        let lowerHost = url.host?.lowercased() ?? ""
+        if lowerPath.contains("/ecash") || lowerHost.contains("saltwallet") || url.scheme?.lowercased() == "salt" {
+            NotificationCenter.default.post(name: .saltMoneyOrderUniversalLink, object: url)
+            return
+        }
+
         Task { @MainActor in
             if url.isFileURL {
                 if let record = try? await mediaArchive.importLocalFile(from: url, origin: .importedFile, markArchived: true),

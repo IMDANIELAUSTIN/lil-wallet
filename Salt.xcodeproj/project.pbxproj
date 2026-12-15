@@ -78,6 +78,41 @@
 		86D0070227558000006E6295 /* SaltMediaEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D0070127558000006E6295 /* SaltMediaEngineTests.swift */; };
 		86E0000227559000006E6295 /* Salt.icon in Resources */ = {isa = PBXBuildFile; fileRef = 86E0000127559000006E6295 /* Salt.icon */; };
 		86F4D61927694FC3005094BE /* Data.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F4D61827694FC3005094BE /* Data.swift */; };
+		86F800022755A000006E6295 /* WalletSegmentedControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800012755A000006E6295 /* WalletSegmentedControl.swift */; };
+		86F800042755A000006E6295 /* WalletAssetRail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800032755A000006E6295 /* WalletAssetRail.swift */; };
+		86F800062755A000006E6295 /* SaltQRScannerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800052755A000006E6295 /* SaltQRScannerView.swift */; };
+		86F800082755A000006E6295 /* NFCNDEFScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800072755A000006E6295 /* NFCNDEFScannerController.swift */; };
+		86F8000A2755A000006E6295 /* PayDetentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800092755A000006E6295 /* PayDetentSheet.swift */; };
+		86F8000C2755A000006E6295 /* ReceiveDetentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F8000B2755A000006E6295 /* ReceiveDetentSheet.swift */; };
+		86F8000E2755A000006E6295 /* AddFundsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F8000D2755A000006E6295 /* AddFundsSheet.swift */; };
+		86F800122755A000006E6295 /* WalletPaymentHelpersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F800112755A000006E6295 /* WalletPaymentHelpersTests.swift */; };
+		86F900022755B000006E6295 /* HybridPQVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900012755B000006E6295 /* HybridPQVault.swift */; };
+		86F900042755B000006E6295 /* AppAttestClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900032755B000006E6295 /* AppAttestClient.swift */; };
+		86F900062755B000006E6295 /* IdempotentAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900052755B000006E6295 /* IdempotentAPIClient.swift */; };
+		86F900082755B000006E6295 /* BitcoinWalletService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900072755B000006E6295 /* BitcoinWalletService.swift */; };
+		86F9000A2755B000006E6295 /* EthereumWalletService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900092755B000006E6295 /* EthereumWalletService.swift */; };
+		86F9000C2755B000006E6295 /* UnifiedStablecoinService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9000B2755B000006E6295 /* UnifiedStablecoinService.swift */; };
+		86F9000E2755B000006E6295 /* CashuWalletService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9000D2755B000006E6295 /* CashuWalletService.swift */; };
+		86F900102755B000006E6295 /* ContactBookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9000F2755B000006E6295 /* ContactBookStore.swift */; };
+		86F900122755B000006E6295 /* MarketDataService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900112755B000006E6295 /* MarketDataService.swift */; };
+		86F900142755B000006E6295 /* ContactBookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900132755B000006E6295 /* ContactBookView.swift */; };
+		86F900162755B000006E6295 /* ECashMoneyOrderViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900152755B000006E6295 /* ECashMoneyOrderViews.swift */; };
+		86F900182755B000006E6295 /* UnifiedStablecoinActionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900172755B000006E6295 /* UnifiedStablecoinActionSheet.swift */; };
+		86F9001A2755B000006E6295 /* HomeEcosystemOverviewSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900192755B000006E6295 /* HomeEcosystemOverviewSection.swift */; };
+		86F9001C2755B000006E6295 /* WatchlistChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9001B2755B000006E6295 /* WatchlistChartView.swift */; };
+		86F9001E2755B000006E6295 /* WalletBackendAndSecurityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9001D2755B000006E6295 /* WalletBackendAndSecurityTests.swift */; };
+		86F900202755B000006E6295 /* CashuNTAG215BudgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F9001F2755B000006E6295 /* CashuNTAG215BudgetTests.swift */; };
+		86F900222755B000006E6295 /* WatchlistNormalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86F900212755B000006E6295 /* WatchlistNormalizationTests.swift */; };
+		86FA00022755C000006E6295 /* MultiAddressNFCCardCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FA00012755C000006E6295 /* MultiAddressNFCCardCodec.swift */; };
+		86FA00042755C000006E6295 /* BiometricSpendAuthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FA00032755C000006E6295 /* BiometricSpendAuthorizer.swift */; };
+		86FA00062755C000006E6295 /* ConfigurePayCardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FA00052755C000006E6295 /* ConfigurePayCardSheet.swift */; };
+		86FA00082755C000006E6295 /* TapToPayCardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FA00072755C000006E6295 /* TapToPayCardSheet.swift */; };
+		86FA000A2755C000006E6295 /* MultiAddressNFCCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FA00092755C000006E6295 /* MultiAddressNFCCardTests.swift */; };
+		86FB00022755D000006E6295 /* PortfolioBalanceAggregator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FB00012755D000006E6295 /* PortfolioBalanceAggregator.swift */; };
+		86FB00042755D000006E6295 /* PortfolioBalanceAggregatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FB00032755D000006E6295 /* PortfolioBalanceAggregatorTests.swift */; };
+		86FC00022755E000006E6295 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00012755E000006E6295 /* AppIconManager.swift */; };
+		86FC00042755E000006E6295 /* AppIconPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00032755E000006E6295 /* AppIconPickerView.swift */; };
+		86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00052755E000006E6295 /* AppIconManagerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -166,6 +201,42 @@
 		86D0900227558000006E6295 /* SaltTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SaltTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		86E0000127559000006E6295 /* Salt.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Salt.icon; sourceTree = "<group>"; };
 		86F4D61827694FC3005094BE /* Data.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Data.swift; sourceTree = "<group>"; };
+		86F800012755A000006E6295 /* WalletSegmentedControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletSegmentedControl.swift; sourceTree = "<group>"; };
+		86F800032755A000006E6295 /* WalletAssetRail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletAssetRail.swift; sourceTree = "<group>"; };
+		86F800052755A000006E6295 /* SaltQRScannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltQRScannerView.swift; sourceTree = "<group>"; };
+		86F800072755A000006E6295 /* NFCNDEFScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCNDEFScannerController.swift; sourceTree = "<group>"; };
+		86F800092755A000006E6295 /* PayDetentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PayDetentSheet.swift; sourceTree = "<group>"; };
+		86F8000B2755A000006E6295 /* ReceiveDetentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReceiveDetentSheet.swift; sourceTree = "<group>"; };
+		86F8000D2755A000006E6295 /* AddFundsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddFundsSheet.swift; sourceTree = "<group>"; };
+		86F8000F2755A000006E6295 /* Salt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Salt.entitlements; sourceTree = "<group>"; };
+		86F800112755A000006E6295 /* WalletPaymentHelpersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletPaymentHelpersTests.swift; sourceTree = "<group>"; };
+		86F900012755B000006E6295 /* HybridPQVault.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HybridPQVault.swift; sourceTree = "<group>"; };
+		86F900032755B000006E6295 /* AppAttestClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppAttestClient.swift; sourceTree = "<group>"; };
+		86F900052755B000006E6295 /* IdempotentAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdempotentAPIClient.swift; sourceTree = "<group>"; };
+		86F900072755B000006E6295 /* BitcoinWalletService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitcoinWalletService.swift; sourceTree = "<group>"; };
+		86F900092755B000006E6295 /* EthereumWalletService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EthereumWalletService.swift; sourceTree = "<group>"; };
+		86F9000B2755B000006E6295 /* UnifiedStablecoinService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedStablecoinService.swift; sourceTree = "<group>"; };
+		86F9000D2755B000006E6295 /* CashuWalletService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashuWalletService.swift; sourceTree = "<group>"; };
+		86F9000F2755B000006E6295 /* ContactBookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactBookStore.swift; sourceTree = "<group>"; };
+		86F900112755B000006E6295 /* MarketDataService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketDataService.swift; sourceTree = "<group>"; };
+		86F900132755B000006E6295 /* ContactBookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactBookView.swift; sourceTree = "<group>"; };
+		86F900152755B000006E6295 /* ECashMoneyOrderViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECashMoneyOrderViews.swift; sourceTree = "<group>"; };
+		86F900172755B000006E6295 /* UnifiedStablecoinActionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnifiedStablecoinActionSheet.swift; sourceTree = "<group>"; };
+		86F900192755B000006E6295 /* HomeEcosystemOverviewSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeEcosystemOverviewSection.swift; sourceTree = "<group>"; };
+		86F9001B2755B000006E6295 /* WatchlistChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistChartView.swift; sourceTree = "<group>"; };
+		86F9001D2755B000006E6295 /* WalletBackendAndSecurityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletBackendAndSecurityTests.swift; sourceTree = "<group>"; };
+		86F9001F2755B000006E6295 /* CashuNTAG215BudgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashuNTAG215BudgetTests.swift; sourceTree = "<group>"; };
+		86F900212755B000006E6295 /* WatchlistNormalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchlistNormalizationTests.swift; sourceTree = "<group>"; };
+		86FA00012755C000006E6295 /* MultiAddressNFCCardCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiAddressNFCCardCodec.swift; sourceTree = "<group>"; };
+		86FA00032755C000006E6295 /* BiometricSpendAuthorizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BiometricSpendAuthorizer.swift; sourceTree = "<group>"; };
+		86FA00052755C000006E6295 /* ConfigurePayCardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurePayCardSheet.swift; sourceTree = "<group>"; };
+		86FA00072755C000006E6295 /* TapToPayCardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapToPayCardSheet.swift; sourceTree = "<group>"; };
+		86FA00092755C000006E6295 /* MultiAddressNFCCardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiAddressNFCCardTests.swift; sourceTree = "<group>"; };
+		86FB00012755D000006E6295 /* PortfolioBalanceAggregator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioBalanceAggregator.swift; sourceTree = "<group>"; };
+		86FB00032755D000006E6295 /* PortfolioBalanceAggregatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioBalanceAggregatorTests.swift; sourceTree = "<group>"; };
+		86FC00012755E000006E6295 /* AppIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManager.swift; sourceTree = "<group>"; };
+		86FC00032755E000006E6295 /* AppIconPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconPickerView.swift; sourceTree = "<group>"; };
+		86FC00052755E000006E6295 /* AppIconManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManagerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -204,6 +275,8 @@
 				86B0000E27556000006E6295 /* PrivacyPolicyView.swift */,
 				86B0001027556000006E6295 /* TermsOfServiceView.swift */,
 				86D0060927558000006E6295 /* MediaEngineSettingsView.swift */,
+				86F900132755B000006E6295 /* ContactBookView.swift */,
+				86FC00032755E000006E6295 /* AppIconPickerView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -230,6 +303,7 @@
 		862133052753E3E8002BD765 /* main/Salt */ = {
 			isa = PBXGroup;
 			children = (
+				86F910002755B000006E6295 /* Core */,
 				862133192753E41D002BD765 /* Data */,
 				86C0000127557000006E6295 /* Media */,
 				8621331E2753E458002BD765 /* Components */,
@@ -241,6 +315,7 @@
 				8621330F2753E3EA002BD765 /* Persistence.swift */,
 				862133112753E3EA002BD765 /* ElectroLite.xcdatamodeld */,
 				86C0000327557000006E6295 /* Info.plist */,
+				86F8000F2755A000006E6295 /* Salt.entitlements */,
 				86A000042753E3EA002BD765 /* PrivacyInfo.xcprivacy */,
 				8621330C2753E3EA002BD765 /* Preview Content */,
 			);
@@ -272,6 +347,8 @@
 				8621331C2753E43C002BD765 /* Tabs */,
 				86C0000227557000006E6295 /* Player */,
 				86D0060027558000006E6295 /* MediaVault */,
+				86F800002755A000006E6295 /* Wallet */,
+				86F910602755B000006E6295 /* Markets */,
 				862133332753E4D6002BD765 /* ActivityView.swift */,
 			);
 			path = Views;
@@ -312,6 +389,7 @@
 				862133212753E474002BD765 /* CryptoListItem.swift */,
 				862133232753E47E002BD765 /* ActivityListItem.swift */,
 				862133252753E485002BD765 /* ObjectGridItem.swift */,
+				86F800012755A000006E6295 /* WalletSegmentedControl.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -402,8 +480,109 @@
 			isa = PBXGroup;
 			children = (
 				86D0070127558000006E6295 /* SaltMediaEngineTests.swift */,
+				86F800112755A000006E6295 /* WalletPaymentHelpersTests.swift */,
+				86F9001D2755B000006E6295 /* WalletBackendAndSecurityTests.swift */,
+				86F9001F2755B000006E6295 /* CashuNTAG215BudgetTests.swift */,
+				86F900212755B000006E6295 /* WatchlistNormalizationTests.swift */,
+				86FA00092755C000006E6295 /* MultiAddressNFCCardTests.swift */,
+				86FB00032755D000006E6295 /* PortfolioBalanceAggregatorTests.swift */,
+				86FC00052755E000006E6295 /* AppIconManagerTests.swift */,
 			);
 			path = SaltTests;
+			sourceTree = "<group>";
+		};
+		86F800002755A000006E6295 /* Wallet */ = {
+			isa = PBXGroup;
+			children = (
+				86F800032755A000006E6295 /* WalletAssetRail.swift */,
+				86F800052755A000006E6295 /* SaltQRScannerView.swift */,
+				86F800072755A000006E6295 /* NFCNDEFScannerController.swift */,
+				86F800092755A000006E6295 /* PayDetentSheet.swift */,
+				86F8000B2755A000006E6295 /* ReceiveDetentSheet.swift */,
+				86F8000D2755A000006E6295 /* AddFundsSheet.swift */,
+				86F900152755B000006E6295 /* ECashMoneyOrderViews.swift */,
+				86F900172755B000006E6295 /* UnifiedStablecoinActionSheet.swift */,
+				86F900192755B000006E6295 /* HomeEcosystemOverviewSection.swift */,
+				86FA00052755C000006E6295 /* ConfigurePayCardSheet.swift */,
+				86FA00072755C000006E6295 /* TapToPayCardSheet.swift */,
+			);
+			path = Wallet;
+			sourceTree = "<group>";
+		};
+		86F910002755B000006E6295 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				86F910102755B000006E6295 /* Security */,
+				86F910202755B000006E6295 /* Networking */,
+				86F910302755B000006E6295 /* Wallet */,
+				86F910402755B000006E6295 /* Contacts */,
+				86F910502755B000006E6295 /* Markets */,
+				86FC10002755E000006E6295 /* Appearance */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		86FC10002755E000006E6295 /* Appearance */ = {
+			isa = PBXGroup;
+			children = (
+				86FC00012755E000006E6295 /* AppIconManager.swift */,
+			);
+			path = Appearance;
+			sourceTree = "<group>";
+		};
+		86F910102755B000006E6295 /* Security */ = {
+			isa = PBXGroup;
+			children = (
+				86F900012755B000006E6295 /* HybridPQVault.swift */,
+				86F900032755B000006E6295 /* AppAttestClient.swift */,
+				86FA00032755C000006E6295 /* BiometricSpendAuthorizer.swift */,
+			);
+			path = Security;
+			sourceTree = "<group>";
+		};
+		86F910202755B000006E6295 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				86F900052755B000006E6295 /* IdempotentAPIClient.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		86F910302755B000006E6295 /* Wallet */ = {
+			isa = PBXGroup;
+			children = (
+				86F900072755B000006E6295 /* BitcoinWalletService.swift */,
+				86F900092755B000006E6295 /* EthereumWalletService.swift */,
+				86F9000B2755B000006E6295 /* UnifiedStablecoinService.swift */,
+				86F9000D2755B000006E6295 /* CashuWalletService.swift */,
+				86FA00012755C000006E6295 /* MultiAddressNFCCardCodec.swift */,
+				86FB00012755D000006E6295 /* PortfolioBalanceAggregator.swift */,
+			);
+			path = Wallet;
+			sourceTree = "<group>";
+		};
+		86F910402755B000006E6295 /* Contacts */ = {
+			isa = PBXGroup;
+			children = (
+				86F9000F2755B000006E6295 /* ContactBookStore.swift */,
+			);
+			path = Contacts;
+			sourceTree = "<group>";
+		};
+		86F910502755B000006E6295 /* Markets */ = {
+			isa = PBXGroup;
+			children = (
+				86F900112755B000006E6295 /* MarketDataService.swift */,
+			);
+			path = Markets;
+			sourceTree = "<group>";
+		};
+		86F910602755B000006E6295 /* Markets */ = {
+			isa = PBXGroup;
+			children = (
+				86F9001B2755B000006E6295 /* WatchlistChartView.swift */,
+			);
+			path = Markets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -582,6 +761,34 @@
 				86D0060627558000006E6295 /* MediaTranscodeSheet.swift in Sources */,
 				86D0060827558000006E6295 /* MediaInspectorSheet.swift in Sources */,
 				86D0060A27558000006E6295 /* MediaEngineSettingsView.swift in Sources */,
+				86F800022755A000006E6295 /* WalletSegmentedControl.swift in Sources */,
+				86F800042755A000006E6295 /* WalletAssetRail.swift in Sources */,
+				86F800062755A000006E6295 /* SaltQRScannerView.swift in Sources */,
+				86F800082755A000006E6295 /* NFCNDEFScannerController.swift in Sources */,
+				86F8000A2755A000006E6295 /* PayDetentSheet.swift in Sources */,
+				86F8000C2755A000006E6295 /* ReceiveDetentSheet.swift in Sources */,
+				86F8000E2755A000006E6295 /* AddFundsSheet.swift in Sources */,
+				86F900022755B000006E6295 /* HybridPQVault.swift in Sources */,
+				86F900042755B000006E6295 /* AppAttestClient.swift in Sources */,
+				86F900062755B000006E6295 /* IdempotentAPIClient.swift in Sources */,
+				86F900082755B000006E6295 /* BitcoinWalletService.swift in Sources */,
+				86F9000A2755B000006E6295 /* EthereumWalletService.swift in Sources */,
+				86F9000C2755B000006E6295 /* UnifiedStablecoinService.swift in Sources */,
+				86F9000E2755B000006E6295 /* CashuWalletService.swift in Sources */,
+				86F900102755B000006E6295 /* ContactBookStore.swift in Sources */,
+				86F900122755B000006E6295 /* MarketDataService.swift in Sources */,
+				86F900142755B000006E6295 /* ContactBookView.swift in Sources */,
+				86F900162755B000006E6295 /* ECashMoneyOrderViews.swift in Sources */,
+				86F900182755B000006E6295 /* UnifiedStablecoinActionSheet.swift in Sources */,
+				86F9001A2755B000006E6295 /* HomeEcosystemOverviewSection.swift in Sources */,
+				86F9001C2755B000006E6295 /* WatchlistChartView.swift in Sources */,
+				86FA00022755C000006E6295 /* MultiAddressNFCCardCodec.swift in Sources */,
+				86FA00042755C000006E6295 /* BiometricSpendAuthorizer.swift in Sources */,
+				86FA00062755C000006E6295 /* ConfigurePayCardSheet.swift in Sources */,
+				86FA00082755C000006E6295 /* TapToPayCardSheet.swift in Sources */,
+				86FB00022755D000006E6295 /* PortfolioBalanceAggregator.swift in Sources */,
+				86FC00022755E000006E6295 /* AppIconManager.swift in Sources */,
+				86FC00042755E000006E6295 /* AppIconPickerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -590,6 +797,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				86D0070227558000006E6295 /* SaltMediaEngineTests.swift in Sources */,
+				86F800122755A000006E6295 /* WalletPaymentHelpersTests.swift in Sources */,
+				86F9001E2755B000006E6295 /* WalletBackendAndSecurityTests.swift in Sources */,
+				86F900202755B000006E6295 /* CashuNTAG215BudgetTests.swift in Sources */,
+				86F900222755B000006E6295 /* WatchlistNormalizationTests.swift in Sources */,
+				86FA000A2755C000006E6295 /* MultiAddressNFCCardTests.swift in Sources */,
+				86FB00042755D000006E6295 /* PortfolioBalanceAggregatorTests.swift in Sources */,
+				86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -730,8 +944,18 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = (
+					AppIconBanksOfAmerica,
+					AppIconFoundIt,
+					AppIconUnitedExpress,
+					AppIconWheatPenny,
+					AppIconMemorialPenny,
+					AppIconShieldPenny,
+					AppIconSilverDollar,
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salt;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = main/Salt/Salt.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"main/Salt/Preview Content\"";
@@ -742,6 +966,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
+				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -769,8 +995,18 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = (
+					AppIconBanksOfAmerica,
+					AppIconFoundIt,
+					AppIconUnitedExpress,
+					AppIconWheatPenny,
+					AppIconMemorialPenny,
+					AppIconShieldPenny,
+					AppIconSilverDollar,
+				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = Salt;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = main/Salt/Salt.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"main/Salt/Preview Content\"";
@@ -781,6 +1017,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
+				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
