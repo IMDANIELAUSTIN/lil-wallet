@@ -133,6 +133,121 @@ struct AppIconPickerView: View {
     }
 }
 
+/// Exact iOS 26 app icon squircle shape traced from the system mask.
+struct AppIconSquircleShape: InsettableShape {
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        guard r.width > 0, r.height > 0 else { return Path() }
+
+        let s = min(r.width, r.height)
+        let l = s * (348.05 / 1024.0)
+        let d = s * (78.60 / 1024.0)
+        let a = s * (74.30 / 1024.0)
+        let b = s * (115.00 / 1024.0)
+
+        var path = Path()
+        path.move(to: CGPoint(x: r.minX + l, y: r.minY))
+        path.addLine(to: CGPoint(x: r.maxX - l, y: r.minY))
+
+        // Top-right corner
+        path.addCurve(
+            to: CGPoint(x: r.maxX - d, y: r.minY + d),
+            control1: CGPoint(x: r.maxX - l + b, y: r.minY),
+            control2: CGPoint(x: r.maxX - d - a, y: r.minY + d - a)
+        )
+        path.addCurve(
+            to: CGPoint(x: r.maxX, y: r.minY + l),
+            control1: CGPoint(x: r.maxX - d + a, y: r.minY + d + a),
+            control2: CGPoint(x: r.maxX, y: r.minY + l - b)
+        )
+
+        path.addLine(to: CGPoint(x: r.maxX, y: r.maxY - l))
+
+        // Bottom-right corner
+        path.addCurve(
+            to: CGPoint(x: r.maxX - d, y: r.maxY - d),
+            control1: CGPoint(x: r.maxX, y: r.maxY - l + b),
+            control2: CGPoint(x: r.maxX - d + a, y: r.maxY - d - a)
+        )
+        path.addCurve(
+            to: CGPoint(x: r.maxX - l, y: r.maxY),
+            control1: CGPoint(x: r.maxX - d - a, y: r.maxY - d + a),
+            control2: CGPoint(x: r.maxX - l + b, y: r.maxY)
+        )
+
+        path.addLine(to: CGPoint(x: r.minX + l, y: r.maxY))
+
+        // Bottom-left corner
+        path.addCurve(
+            to: CGPoint(x: r.minX + d, y: r.maxY - d),
+            control1: CGPoint(x: r.minX + l - b, y: r.maxY),
+            control2: CGPoint(x: r.minX + d + a, y: r.maxY - d + a)
+        )
+        path.addCurve(
+            to: CGPoint(x: r.minX, y: r.maxY - l),
+            control1: CGPoint(x: r.minX + d - a, y: r.maxY - d - a),
+            control2: CGPoint(x: r.minX, y: r.maxY - l + b)
+        )
+
+        path.addLine(to: CGPoint(x: r.minX, y: r.minY + l))
+
+        // Top-left corner
+        path.addCurve(
+            to: CGPoint(x: r.minX + d, y: r.minY + d),
+            control1: CGPoint(x: r.minX, y: r.minY + l - b),
+            control2: CGPoint(x: r.minX + d - a, y: r.minY + d + a)
+        )
+        path.addCurve(
+            to: CGPoint(x: r.minX + l, y: r.minY),
+            control1: CGPoint(x: r.minX + d + a, y: r.minY + d - a),
+            control2: CGPoint(x: r.minX + l - b, y: r.minY)
+        )
+
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Places the SVG selection outline full-bleed and centers the inner icon at an exact inset ratio.
+private struct ConcentricIconFrameLayout: Layout {
+    let insetRatio: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let side = proposal.width ?? proposal.height ?? 112
+        return CGSize(width: side, height: side)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let side = min(bounds.width, bounds.height)
+        let center = CGPoint(x: bounds.midX, y: bounds.midY)
+
+        if subviews.indices.contains(0) {
+            subviews[0].place(
+                at: center,
+                anchor: .center,
+                proposal: ProposedViewSize(width: side, height: side)
+            )
+        }
+
+        if subviews.indices.contains(1) {
+            let innerSide = side * max(0, 1.0 - 2.0 * insetRatio)
+            subviews[1].place(
+                at: center,
+                anchor: .center,
+                proposal: ProposedViewSize(width: innerSide, height: innerSide)
+            )
+        }
+    }
+}
+
 private struct AppIconGridTile: View {
     let icon: SaltAppIcon
     let isSelected: Bool
@@ -143,47 +258,52 @@ private struct AppIconGridTile: View {
     let appFont: Font.Design
     let action: () -> Void
 
-    private let innerCornerRadius: CGFloat = 20
-    private let ringPadding: CGFloat = 6
+    private let iconInsetRatio: CGFloat = 76.0 / 1024.0
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(icon.previewImageName)
-                    .resizable()
-                    .scaledToFit()
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipShape(RoundedRectangle(cornerRadius: innerCornerRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: innerCornerRadius, style: .continuous)
-                            .stroke(Color.primary.opacity(0.10), lineWidth: 0.5)
-                    )
-                    .overlay {
-                        if isPending {
-                            RoundedRectangle(cornerRadius: innerCornerRadius, style: .continuous)
-                                .fill(.black.opacity(0.45))
-                                .overlay {
-                                    ProgressView()
-                                        .tint(.white)
-                                }
+                ConcentricIconFrameLayout(insetRatio: iconInsetRatio) {
+                    Image("AppIconSelectionOutline")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(isSelected ? accentColor : .clear)
+                        .opacity(isSelected ? 1 : 0)
+                        .scaleEffect(isSelected ? 1 : 0.96)
+                        .allowsHitTesting(false)
+
+                    Image(icon.previewImageName)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(AppIconSquircleShape())
+                        .overlay(
+                            AppIconSquircleShape()
+                                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                        )
+                        .overlay {
+                            if isPending {
+                                AppIconSquircleShape()
+                                    .fill(.black.opacity(0.45))
+                                    .overlay {
+                                        ProgressView()
+                                            .tint(.white)
+                                    }
+                            }
                         }
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if isLocked {
-                            Image(systemName: "lock.fill")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .padding(6)
-                                .background(.ultraThinMaterial, in: Circle())
-                                .padding(6)
+                        .overlay(alignment: .topTrailing) {
+                            if isLocked {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .padding(6)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .padding(6)
+                            }
                         }
-                    }
-                    .padding(ringPadding)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: innerCornerRadius + ringPadding, style: .continuous)
-                            .strokeBorder(isSelected ? accentColor : .clear, lineWidth: 3)
-                    )
-                    .frame(maxWidth: 112)
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .frame(maxWidth: 112)
 
                 Text(icon.displayName)
                     .font(.system(.footnote, design: appFont, weight: isSelected ? .semibold : .medium))
@@ -197,7 +317,7 @@ private struct AppIconGridTile: View {
         }
         .buttonStyle(.plain)
         .disabled(isUpdating && !isPending)
-        .animation(.snappy(duration: 0.2), value: isSelected)
+        .animation(.snappy(duration: 0.22), value: isSelected)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(icon.displayName)
         .accessibilityValue(isSelected ? "Selected" : (isLocked ? "Salt Pro required" : "Not selected"))

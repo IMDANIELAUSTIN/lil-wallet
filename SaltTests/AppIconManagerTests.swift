@@ -5,6 +5,7 @@
 //  Swift Testing suite for SaltAppIcon catalog integrity, Pro gating policy, and AppIconManager.
 //
 
+import CoreGraphics
 import Foundation
 import Testing
 @testable import Salt
@@ -148,5 +149,18 @@ struct AppIconManagerTests {
         controller.alternateIconName = "NonExistent"
         manager.syncWithSystem()
         #expect(manager.currentIcon == .default)
+    }
+
+    @Test("AppIconSquircleShape matches iOS 26 squircle bounds and corner inset")
+    func squircleShapeGeometry() {
+        let path = AppIconSquircleShape().path(in: CGRect(x: 0, y: 0, width: 100, height: 100))
+        #expect(!path.isEmpty)
+        let bounds = path.boundingRect
+        #expect(bounds.minX >= 0 && bounds.minY >= 0)
+        #expect(bounds.maxX <= 100 && bounds.maxY <= 100)
+        #expect(path.contains(CGPoint(x: 50, y: 50)))
+        #expect(!path.contains(CGPoint(x: 1, y: 1)))
+        #expect(path.contains(CGPoint(x: 8.5, y: 8.5)))
+        #expect(!path.contains(CGPoint(x: 6.5, y: 6.5)))
     }
 }

@@ -130,10 +130,10 @@ struct SettingsView: View {
                                 .resizable()
                                 .scaledToFit()
                                 .frame(width: 28, height: 28)
-                                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .clipShape(AppIconSquircleShape())
                                 .overlay(
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                        .stroke(.primary.opacity(0.12), lineWidth: 0.5)
+                                    AppIconSquircleShape()
+                                        .strokeBorder(.primary.opacity(0.12), lineWidth: 0.5)
                                 )
                         }
                     }
