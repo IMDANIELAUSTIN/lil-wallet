@@ -30,10 +30,13 @@ enum SaltAppIcon: String, CaseIterable, Identifiable, Hashable, Sendable {
     case banksOfAmerica = "AppIconBanksOfAmerica"
     case foundIt = "AppIconFoundIt"
     case unitedExpress = "AppIconUnitedExpress"
+    case americanCurrent = "AppIconAmericanCurrent"
+    case cheeseCheck = "AppIconCheeseCheck"
     case wheatPenny = "AppIconWheatPenny"
     case memorialPenny = "AppIconMemorialPenny"
     case shieldPenny = "AppIconShieldPenny"
     case silverDollar = "AppIconSilverDollar"
+    case dollar1804 = "AppIcon1804Dollar"
 
     var id: String { rawValue }
 
@@ -53,11 +56,15 @@ enum SaltAppIcon: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .default:
             return "Default"
         case .banksOfAmerica:
-            return "Banks of America"
+            return "Banks of North America"
         case .foundIt:
             return "Found It"
         case .unitedExpress:
             return "United Express"
+        case .americanCurrent:
+            return "American Current"
+        case .cheeseCheck:
+            return "Cheese Check"
         case .wheatPenny:
             return "Wheat Penny"
         case .memorialPenny:
@@ -66,6 +73,8 @@ enum SaltAppIcon: String, CaseIterable, Identifiable, Hashable, Sendable {
             return "Shield Penny"
         case .silverDollar:
             return "Silver Dollar"
+        case .dollar1804:
+            return "1804 Dollar"
         }
     }
 
@@ -79,6 +88,10 @@ enum SaltAppIcon: String, CaseIterable, Identifiable, Hashable, Sendable {
             return "AppIconPreviewFoundIt"
         case .unitedExpress:
             return "AppIconPreviewUnitedExpress"
+        case .americanCurrent:
+            return "AppIconPreviewAmericanCurrent"
+        case .cheeseCheck:
+            return "AppIconPreviewCheeseCheck"
         case .wheatPenny:
             return "AppIconPreviewWheatPenny"
         case .memorialPenny:
@@ -87,6 +100,8 @@ enum SaltAppIcon: String, CaseIterable, Identifiable, Hashable, Sendable {
             return "AppIconPreviewShieldPenny"
         case .silverDollar:
             return "AppIconPreviewSilverDollar"
+        case .dollar1804:
+            return "AppIconPreview1804Dollar"
         }
     }
 

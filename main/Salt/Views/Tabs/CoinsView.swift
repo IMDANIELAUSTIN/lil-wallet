@@ -79,89 +79,90 @@ struct CoinsView: View {
     private var nonUnifiedTokens: [Token] {
         wallet.tokens.filter { $0.symbol.uppercased() != portfolioSummary.unifiedAssetSymbol }
     }
+
+    private static let balanceSplitSpring = Animation.spring(duration: 0.42, bounce: 0.14)
     
     private var balanceHeader: some View {
         let appFont = appearance.getAppFont()
         let summary = portfolioSummary
+        let topDisplayAmount = isBalanceSplit ? summary.unifiedStablecoinUSD : summary.overallNetWorthUSD
 
-        return VStack(spacing: 8) {
-            if isBalanceSplit {
-                VStack(spacing: 10) {
-                    Button {
-                        OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                            isBalanceSplit = false
-                        }
-                    } label: {
-                        VStack(spacing: 2) {
-                            HStack(spacing: 5) {
-                                Text("Unified Stablecoins")
-                                    .font(.system(.caption, design: appFont).weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                if summary.gasSponsorshipAvailable && !wallets.isEmpty {
-                                    Text("0 Gas")
-                                        .font(.system(size: 10, weight: .bold, design: appFont))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(Color.green.opacity(0.14), in: Capsule())
-                                        .foregroundStyle(.green)
-                                }
-                            }
-                            Text(wallet.formatCurrency(value: summary.unifiedStablecoinUSD))
-                                .font(appearance.getBalanceFont(size: 28, weight: .bold))
-                                .foregroundStyle(Color.appPrimary)
-                                .contentTransition(.numericText(value: summary.unifiedStablecoinUSD))
-                                .animation(.default, value: summary.unifiedStablecoinUSD)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    Rectangle()
-                        .fill(Color.primary.opacity(0.12))
-                        .frame(width: 120, height: 0.5)
-
-                    Button {
-                        OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                            isBalanceSplit = false
-                        }
-                    } label: {
-                        VStack(spacing: 2) {
-                            Text("Bitcoin · Portfolio · eCash")
-                                .font(.system(.caption, design: appFont).weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Text(wallet.formatCurrency(value: summary.volatileAssetsUSD))
-                                .font(appearance.getBalanceFont(size: 28, weight: .bold))
-                                .foregroundStyle(Color.appPrimary)
-                                .contentTransition(.numericText(value: summary.volatileAssetsUSD))
-                                .animation(.default, value: summary.volatileAssetsUSD)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+        return VStack(spacing: 0) {
+            Button {
+                OrchardMotion.perform(.selection, animation: Self.balanceSplitSpring) {
+                    isBalanceSplit.toggle()
                 }
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            } else {
+            } label: {
+                VStack(spacing: 3) {
+                    Text(wallet.formatCurrency(value: topDisplayAmount))
+                        .font(appearance.getBalanceFont(size: 34, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.appPrimary)
+                        .multilineTextAlignment(.center)
+                        .contentTransition(.numericText(value: topDisplayAmount))
+                        .animation(Self.balanceSplitSpring, value: isBalanceSplit)
+                        .animation(.default, value: summary.overallNetWorthUSD)
+                        .animation(.default, value: summary.unifiedStablecoinUSD)
+
+                    if isBalanceSplit {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(Color.green.opacity(0.85))
+                                .frame(width: 5.5, height: 5.5)
+                            Text("Stablecoins")
+                                .font(.system(.caption, design: appFont).weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
+                        .transition(
+                            .asymmetric(
+                                insertion: .opacity.combined(with: .offset(y: -6)),
+                                removal: .opacity.combined(with: .offset(y: -4))
+                            )
+                        )
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.97, haptic: nil))
+            .zIndex(1)
+
+            if isBalanceSplit {
                 Button {
-                    OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                        isBalanceSplit = true
+                    OrchardMotion.perform(.selection, animation: Self.balanceSplitSpring) {
+                        isBalanceSplit = false
                     }
                 } label: {
-                    HStack {
-                        Spacer()
-                        Text(wallet.formatCurrency(value: summary.overallNetWorthUSD))
+                    VStack(spacing: 3) {
+                        Text(wallet.formatCurrency(value: summary.volatileAssetsUSD))
                             .font(appearance.getBalanceFont(size: 34, weight: .bold))
+                            .monospacedDigit()
                             .foregroundStyle(Color.appPrimary)
                             .multilineTextAlignment(.center)
-                            .contentTransition(.numericText(value: summary.overallNetWorthUSD))
-                            .animation(.default, value: summary.overallNetWorthUSD)
-                        Spacer()
+                            .contentTransition(.numericText(value: summary.volatileAssetsUSD))
+                            .animation(.default, value: summary.volatileAssetsUSD)
+
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(Color.orange.opacity(0.85))
+                                .frame(width: 5.5, height: 5.5)
+                            Text("Bitcoin · Portfolio · eCash")
+                                .font(.system(.caption, design: appFont).weight(.medium))
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.97, haptic: nil))
+                .padding(.top, 14)
+                .zIndex(0)
+                .transition(
+                    .asymmetric(
+                        insertion: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.92, anchor: .top)),
+                        removal: .move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.92, anchor: .top))
+                    )
+                )
             }
 
             if !wallets.isEmpty {
@@ -169,27 +170,43 @@ struct CoinsView: View {
                     OrchardMotion.HapticStyle.light.fire()
                     showStablecoinSheet = true
                 } label: {
-                    HStack(spacing: 6) {
-                        Text("\(summary.unifiedAssetSymbol) \(wallet.formatCurrency(value: summary.unifiedStablecoinUSD))")
+                    HStack(spacing: 5) {
+                        Text(isBalanceSplit
+                             ? "Manage Stablecoins"
+                             : "\(summary.unifiedAssetSymbol) \(wallet.formatCurrency(value: summary.unifiedStablecoinUSD))")
                             .font(.system(.caption, design: appFont).weight(.semibold))
+                            .monospacedDigit()
                             .foregroundStyle(Color.appPrimary)
+                            .contentTransition(.opacity)
+
                         if summary.gasSponsorshipAvailable {
-                            Text("· 0 Gas")
-                                .font(.system(.caption2, design: appFont).weight(.bold))
-                                .foregroundStyle(.green)
+                            HStack(spacing: 3) {
+                                Image(systemName: "fuelpump.slash.fill")
+                                    .font(.system(size: 9, weight: .semibold))
+                                Text("0 Gas")
+                                    .font(.system(.caption2, design: appFont).weight(.bold))
+                            }
+                            .foregroundStyle(.green)
                         }
+
                         Image(systemName: "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(Color.primary.opacity(0.06), in: Capsule())
+                    .background(Color.primary.opacity(0.055), in: Capsule())
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                    )
+                    .fixedSize()
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.96, haptic: nil))
+                .padding(.top, isBalanceSplit ? 10 : 6)
             }
         }
-        .animation(OrchardMotion.snappy, value: isBalanceSplit)
+        .animation(Self.balanceSplitSpring, value: isBalanceSplit)
     }
     
     private func sectionHeader(_ title: String) -> some View {
@@ -208,7 +225,7 @@ struct CoinsView: View {
                 if wallet.loadingTokens {
                     VStack(spacing: 0) {
                         balanceHeader
-                            .padding(.top, 4)
+                            .padding(.top, 8)
                             .padding(.bottom, 16)
                         WalletSegmentedControl(
                             selectedTab: $activeTab,
@@ -223,7 +240,7 @@ struct CoinsView: View {
                     }
                 } else if wallets.count == 0 {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 20) {
                             VStack(spacing: 16) {
                                 balanceHeader
                                     .padding(.top, 8)
@@ -265,7 +282,7 @@ struct CoinsView: View {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 24) {
                             VStack(spacing: 16) {
                                 balanceHeader
                                     .padding(.top, 8)
@@ -752,14 +769,24 @@ private struct UnifiedStablecoinPortfolioRow: View {
 
                         Spacer()
 
-                        Text(gasSponsored ? "0 Gas" : "Unified")
-                            .font(.system(.caption, design: appFont).weight(.semibold))
-                            .foregroundStyle(gasSponsored ? .green : .secondary)
+                        if gasSponsored {
+                            Text("0 Gas")
+                                .font(.system(size: 11, weight: .semibold, design: appFont))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2.5)
+                                .background(Color.green.opacity(0.12), in: Capsule())
+                                .foregroundStyle(.green)
+                        } else {
+                            Text("Unified")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     HStack(spacing: 6) {
                         Text(formattedAmount)
                             .font(.system(.body, design: appFont))
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .contentTransition(.numericText(value: amountValue))
                             .animation(.default, value: amountValue)
@@ -777,6 +804,6 @@ private struct UnifiedStablecoinPortfolioRow: View {
             .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.98, haptic: nil))
     }
 }

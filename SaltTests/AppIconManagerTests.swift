@@ -38,20 +38,27 @@ private enum MockIconError: LocalizedError {
 @MainActor
 struct AppIconManagerTests {
 
-    @Test("Catalog defines Default plus 7 unique alternate icons and previews")
+    @Test("Catalog defines Default plus 10 unique alternate icons and previews")
     func catalogIntegrity() {
-        #expect(SaltAppIcon.allCases.count == 8)
+        #expect(SaltAppIcon.allCases.count == 11)
         #expect(SaltAppIcon.default.displayName == "Default")
         #expect(SaltAppIcon.default.alternateIconName == nil)
         #expect(SaltAppIcon.default.isProFeature == false)
+        #expect(SaltAppIcon.banksOfAmerica.displayName == "Banks of North America")
+        #expect(SaltAppIcon.americanCurrent.displayName == "American Current")
+        #expect(SaltAppIcon.from(alternateIconName: "AppIconAmericanCurrent") == .americanCurrent)
+        #expect(SaltAppIcon.cheeseCheck.displayName == "Cheese Check")
+        #expect(SaltAppIcon.from(alternateIconName: "AppIconCheeseCheck") == .cheeseCheck)
+        #expect(SaltAppIcon.dollar1804.displayName == "1804 Dollar")
+        #expect(SaltAppIcon.from(alternateIconName: "AppIcon1804Dollar") == .dollar1804)
 
         let alternateNames = SaltAppIcon.alternateIconNames
-        #expect(alternateNames.count == 7)
-        #expect(Set(alternateNames).count == 7)
+        #expect(alternateNames.count == 10)
+        #expect(Set(alternateNames).count == 10)
         #expect(alternateNames.allSatisfy { !$0.isEmpty })
 
         let previewNames = SaltAppIcon.allCases.map(\.previewImageName)
-        #expect(Set(previewNames).count == 8)
+        #expect(Set(previewNames).count == 11)
 
         for icon in SaltAppIcon.allCases {
             #expect(SaltAppIcon.from(alternateIconName: icon.alternateIconName) == icon)
