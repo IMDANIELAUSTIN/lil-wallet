@@ -11,6 +11,9 @@ struct ObjectGridItem: View {
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var showDetailSheet = false
     let object: OpenSeaAsset
 
@@ -51,7 +54,7 @@ struct ObjectGridItem: View {
 
                         ZStack {
                             Circle()
-                                .fill(.ultraThinMaterial)
+                                .fill(reduceTransparency ? AnyShapeStyle(Color.black.opacity(0.85)) : AnyShapeStyle(.ultraThinMaterial))
                                 .frame(width: 30, height: 30)
                                 .overlay(
                                     Circle()
@@ -129,15 +132,17 @@ struct ObjectGridItem: View {
     @ViewBuilder
     private var artworkContent: some View {
         if object.isSVG() {
+            let fill = SaltAccessiblePalette.prominentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+            let ink = SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
             ZStack {
                 RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .foregroundStyle(appearance.getAppColor())
+                    .foregroundStyle(fill)
                     .aspectRatio(1, contentMode: .fill)
 
                 Text(object.name ?? "Untitled")
                     .font(.system(.caption, design: appearance.getAppFont()))
                     .fontWeight(.semibold)
-                    .foregroundStyle(Color(.systemBackground))
+                    .foregroundStyle(ink)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal)
                     .lineLimit(3)
@@ -150,6 +155,7 @@ struct ObjectGridItem: View {
                         .foregroundStyle(Color(.secondarySystemGroupedBackground))
                         .aspectRatio(1, contentMode: .fill)
                 )
+                .accessibilityIgnoresInvertColors(true)
         }
     }
 }

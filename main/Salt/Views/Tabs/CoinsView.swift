@@ -44,9 +44,14 @@ struct CoinsView: View {
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject var mediaArchive: MediaArchiveStore
     @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.name, ascending: true)],
         animation: .default)
@@ -106,9 +111,15 @@ struct CoinsView: View {
 
                     if isBalanceSplit {
                         HStack(spacing: 5) {
-                            Circle()
-                                .fill(Color.green.opacity(0.85))
-                                .frame(width: 5.5, height: 5.5)
+                            if differentiateWithoutColor {
+                                Image(systemName: "dollarsign.circle.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
+                            } else {
+                                Circle()
+                                    .fill(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
+                                    .frame(width: 5.5, height: 5.5)
+                            }
                             Text("Stablecoins")
                                 .font(.system(.caption, design: appFont).weight(.medium))
                                 .foregroundStyle(.secondary)
@@ -143,9 +154,15 @@ struct CoinsView: View {
                             .animation(.default, value: summary.volatileAssetsUSD)
 
                         HStack(spacing: 5) {
-                            Circle()
-                                .fill(Color.orange.opacity(0.85))
-                                .frame(width: 5.5, height: 5.5)
+                            if differentiateWithoutColor {
+                                Image(systemName: "bitcoinsign.circle.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
+                            } else {
+                                Circle()
+                                    .fill(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
+                                    .frame(width: 5.5, height: 5.5)
+                            }
                             Text("Bitcoin · Portfolio · eCash")
                                 .font(.system(.caption, design: appFont).weight(.medium))
                                 .foregroundStyle(.secondary)
@@ -195,10 +212,18 @@ struct CoinsView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(Color.primary.opacity(0.055), in: Capsule())
+                    .background(
+                        (reduceTransparency || colorSchemeContrast == .increased)
+                            ? Color(uiColor: .secondarySystemGroupedBackground)
+                            : Color.primary.opacity(0.055),
+                        in: Capsule()
+                    )
                     .overlay(
                         Capsule()
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                            .strokeBorder(
+                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                            )
                     )
                     .fixedSize()
                 }
@@ -262,7 +287,7 @@ struct CoinsView: View {
                                     Text("Add wallet")
                                         .font(.system(.headline, design: appearance.getAppFont()))
                                 })
-                                .buttonStyle(.bordered)
+                                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 20, verticalPadding: 10))
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
@@ -360,12 +385,8 @@ struct CoinsView: View {
                                     } label: {
                                         Label("Import", systemImage: "plus")
                                             .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
-                                            .padding(.horizontal, 10)
-                                            .padding(.vertical, 5)
-                                            .background(Color.primary.opacity(0.08), in: Capsule())
-                                            .foregroundStyle(Color.appPrimary)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
 
                                     Button {
                                         OrchardMotion.HapticStyle.light.fire()
@@ -379,17 +400,18 @@ struct CoinsView: View {
                                                     .font(.system(size: 10, weight: .bold).monospacedDigit())
                                                     .padding(.horizontal, 5)
                                                     .padding(.vertical, 1)
-                                                    .background(appearance.getAppColor(), in: Capsule())
-                                                    .foregroundStyle(Color(.systemBackground))
+                                                    .background(
+                                                        SaltAccessiblePalette.prominentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast),
+                                                        in: Capsule()
+                                                    )
+                                                    .foregroundStyle(
+                                                        SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+                                                    )
                                             }
                                         }
                                         .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .background(Color.primary.opacity(0.08), in: Capsule())
-                                        .foregroundStyle(Color.appPrimary)
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
                                 }
 
                                 // Filter pills when local media exists
@@ -404,15 +426,8 @@ struct CoinsView: View {
                                                 } label: {
                                                     Text(filter.rawValue)
                                                         .font(.system(size: 11.5, weight: .semibold, design: appearance.getAppFont()))
-                                                        .padding(.horizontal, 10)
-                                                        .padding(.vertical, 5)
-                                                        .background(
-                                                            active ? appearance.getAppColor() : Color(.secondarySystemGroupedBackground),
-                                                            in: Capsule()
-                                                        )
-                                                        .foregroundStyle(active ? Color(.systemBackground) : Color.appPrimary)
                                                 }
-                                                .buttonStyle(.plain)
+                                                .buttonStyle(SaltSelectableChipButtonStyle(isSelected: active, appColor: appearance.currentAppColor, compact: true))
                                             }
                                         }
                                     }
@@ -617,6 +632,7 @@ private struct VaultGalleryGridItem: View {
 
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
         let isCurrent = mediaPlayer.currentItem?.archiveRecordID == record.id
@@ -630,6 +646,7 @@ private struct VaultGalleryGridItem: View {
                     fallbackSymbol: record.mediaKind.badgeSymbol
                 )
                 .aspectRatio(1, contentMode: .fill)
+                .accessibilityIgnoresInvertColors(true)
 
                 LinearGradient(
                     colors: [.black.opacity(0.35), .clear, .black.opacity(0.68)],
@@ -676,7 +693,7 @@ private struct VaultGalleryGridItem: View {
                         Spacer(minLength: 4)
                         ZStack {
                             Circle()
-                                .fill(.ultraThinMaterial)
+                                .fill(reduceTransparency ? AnyShapeStyle(Color.black.opacity(0.85)) : AnyShapeStyle(.ultraThinMaterial))
                                 .frame(width: 30, height: 30)
                                 .overlay(
                                     Circle().strokeBorder(.white.opacity(0.28), lineWidth: 0.6)
@@ -741,6 +758,9 @@ private struct PortfolioDropDelegate: DropDelegate {
 
 private struct UnifiedStablecoinPortfolioRow: View {
     @EnvironmentObject private var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
 
     let assetSymbol: String
     let formattedAmount: String
@@ -770,12 +790,24 @@ private struct UnifiedStablecoinPortfolioRow: View {
                         Spacer()
 
                         if gasSponsored {
-                            Text("0 Gas")
-                                .font(.system(size: 11, weight: .semibold, design: appFont))
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2.5)
-                                .background(Color.green.opacity(0.12), in: Capsule())
-                                .foregroundStyle(.green)
+                            let positive = SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                            HStack(spacing: 3) {
+                                if differentiateWithoutColor {
+                                    Image(systemName: "fuelpump.slash.fill")
+                                        .font(.system(size: 9, weight: .bold))
+                                }
+                                Text("0 Gas")
+                                    .font(.system(size: 11, weight: .semibold, design: appFont))
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2.5)
+                            .background(positive.opacity(0.14), in: Capsule())
+                            .overlay {
+                                if colorSchemeContrast == .increased {
+                                    Capsule().strokeBorder(positive.opacity(0.6), lineWidth: 1)
+                                }
+                            }
+                            .foregroundStyle(positive)
                         } else {
                             Text("Unified")
                                 .font(.system(.caption, design: appFont).weight(.semibold))
@@ -793,7 +825,7 @@ private struct UnifiedStablecoinPortfolioRow: View {
 
                         Text("· Multi-Chain")
                             .font(.system(.caption, design: appFont))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(colorSchemeContrast == .increased ? .secondary : .tertiary)
                     }
                 }
 

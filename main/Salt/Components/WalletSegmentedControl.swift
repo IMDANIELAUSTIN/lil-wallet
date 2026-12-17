@@ -29,6 +29,10 @@ enum WalletTab: String, CaseIterable, Identifiable, Codable, Sendable {
 
 struct WalletSegmentedControl: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selectedTab: WalletTab
     var onSelect: (WalletTab) -> Void
 
@@ -40,12 +44,16 @@ struct WalletSegmentedControl: View {
                 let isSelected = selectedTab == tab
 
                 Button {
-                    OrchardMotion.perform(.selection, animation: .spring(duration: 0.3, bounce: 0)) {
+                    if reduceMotion {
                         selectedTab = tab
+                    } else {
+                        OrchardMotion.perform(.selection, animation: .spring(duration: 0.3, bounce: 0)) {
+                            selectedTab = tab
+                        }
                     }
                     onSelect(tab)
                 } label: {
-                    Group {
+                    VStack(spacing: 3) {
                         if tab == .qrCode {
                             Image(systemName: "qrcode")
                                 .font(.system(size: 20, weight: .semibold))
@@ -54,20 +62,26 @@ struct WalletSegmentedControl: View {
                                 .font(.subheadline.weight(.semibold))
                                 .lineLimit(1)
                         }
+
+                        if isSelected && differentiateWithoutColor {
+                            Capsule(style: .continuous)
+                                .fill(textColor(for: true))
+                                .frame(width: 18, height: 2.5)
+                        }
                     }
                     .foregroundStyle(textColor(for: isSelected))
-                    .padding(.vertical, 20)
+                    .padding(.vertical, isSelected && differentiateWithoutColor ? 17 : 20)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
                     .contentShape(Capsule(style: .continuous))
                     .background {
                         ZStack {
                             Capsule(style: .continuous)
-                                .fill(Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.04))
+                                .fill(unselectedFill)
 
                             if isSelected {
                                 Capsule(style: .continuous)
-                                    .fill(colorScheme == .dark ? Color.white.opacity(0.20) : Color.white)
+                                    .fill(selectedFill)
                                     .shadow(
                                         color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08),
                                         radius: 3,
@@ -78,22 +92,69 @@ struct WalletSegmentedControl: View {
                             }
                         }
                     }
+                    .overlay {
+                        if colorSchemeContrast == .increased || (isSelected && differentiateWithoutColor) || reduceTransparency {
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    SaltAccessiblePalette.borderColor(
+                                        scheme: colorScheme,
+                                        contrast: colorSchemeContrast,
+                                        emphasized: isSelected && (colorSchemeContrast == .increased || differentiateWithoutColor)
+                                    ),
+                                    lineWidth: SaltAccessiblePalette.borderWidth(
+                                        contrast: colorSchemeContrast,
+                                        emphasized: isSelected && (colorSchemeContrast == .increased || differentiateWithoutColor)
+                                    )
+                                )
+                        }
+                    }
                     .clipShape(Capsule(style: .continuous))
-                    .glassEffect(.clear.interactive(), in: Capsule(style: .continuous))
+                    .modifier(OptionalGlassCapsuleModifier(useGlass: !reduceTransparency))
                 }
                 .buttonStyle(TactileButtonStyle(isStatic: false, haptic: nil))
                 .accessibilityLabel(tab == .qrCode ? "Receive by QR code" : tab.rawValue)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .animation(.spring(duration: 0.3, bounce: 0), value: selectedTab)
+        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selectedTab)
+    }
+
+    private var unselectedFill: Color {
+        if reduceTransparency || colorSchemeContrast == .increased {
+            return colorScheme == .dark
+                ? Color(uiColor: .secondarySystemGroupedBackground)
+                : Color(uiColor: .secondarySystemGroupedBackground)
+        }
+        return Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.04)
+    }
+
+    private var selectedFill: Color {
+        if reduceTransparency || colorSchemeContrast == .increased {
+            return colorScheme == .dark
+                ? Color(uiColor: .tertiarySystemGroupedBackground)
+                : Color.white
+        }
+        return colorScheme == .dark ? Color.white.opacity(0.20) : Color.white
     }
 
     private func textColor(for isSelected: Bool) -> Color {
         let base = colorScheme == .dark ? OrchardDesign.Colors.offWhite : OrchardDesign.Colors.buttonSymbol
-        if isSelected {
+        if isSelected || colorSchemeContrast == .increased {
             return base
         } else {
-            return base.opacity(colorScheme == .dark ? 0.65 : 0.55)
+            return base.opacity(colorScheme == .dark ? 0.80 : 0.78)
+        }
+    }
+}
+
+private struct OptionalGlassCapsuleModifier: ViewModifier {
+    let useGlass: Bool
+
+    func body(content: Content) -> some View {
+        if useGlass {
+            content.glassEffect(.clear.interactive(), in: Capsule(style: .continuous))
+        } else {
+            content
         }
     }
 }

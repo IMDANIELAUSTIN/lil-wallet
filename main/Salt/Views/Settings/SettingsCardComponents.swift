@@ -9,6 +9,9 @@ import SwiftUI
 
 /// Shared header banner card used across Salt App Information views.
 struct SettingsHeaderCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
     let symbol: String
     let symbolColor: Color
     let title: String
@@ -17,16 +20,27 @@ struct SettingsHeaderCard: View {
     var badgeColor: Color = .blue
 
     var body: some View {
+        let accessibleSymbol = SaltAccessiblePalette.accessibleBadgeText(
+            for: symbolColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+        let accessibleBadge = SaltAccessiblePalette.accessibleBadgeText(
+            for: badgeColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+
         HStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(symbolColor.opacity(0.14))
+                    .fill(accessibleSymbol.opacity(0.14))
                     .frame(width: 52, height: 52)
 
                 Image(systemName: symbol)
                     .font(.system(size: 26))
                     .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(symbolColor)
+                    .foregroundStyle(accessibleSymbol)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -41,13 +55,19 @@ struct SettingsHeaderCard: View {
                 if let badgeText {
                     Text(badgeText)
                         .font(.caption2.bold())
-                        .foregroundStyle(badgeColor)
+                        .foregroundStyle(accessibleBadge)
                 }
             }
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay {
+            if colorSchemeContrast == .increased {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1.25)
+            }
+        }
     }
 }
 
@@ -105,6 +125,9 @@ struct SettingsDetailCard: View {
 
 /// Shared credit and open-source attribution card used in Acknowledgements.
 struct SettingsAttributionCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
     let title: String
     let subtitle: String
     let badge: String
@@ -115,6 +138,12 @@ struct SettingsAttributionCard: View {
     let linkURL: String
 
     var body: some View {
+        let accessibleBadge = SaltAccessiblePalette.accessibleBadgeText(
+            for: badgeColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -133,8 +162,13 @@ struct SettingsAttributionCard: View {
                     .font(.caption2.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(badgeColor.opacity(0.15), in: Capsule())
-                    .foregroundStyle(badgeColor)
+                    .background(accessibleBadge.opacity(0.15), in: Capsule())
+                    .overlay {
+                        if colorSchemeContrast == .increased {
+                            Capsule().strokeBorder(accessibleBadge.opacity(0.6), lineWidth: 1)
+                        }
+                    }
+                    .foregroundStyle(accessibleBadge)
             }
 
             Text(description)
@@ -175,29 +209,49 @@ struct SettingsAttributionCard: View {
 
 /// Full-width capsule button style matching Orchard's primary CTA styling.
 struct PrimaryCapsuleButtonStyle: ButtonStyle {
+    var appColor: AppColor = .monochrome
+
     @Environment(\.colorScheme) private var colorScheme
-
-    private var backgroundColor: Color {
-        colorScheme == .dark
-            ? Color(uiColor: UIColor(red: 0xF6 / 255.0, green: 0xF4 / 255.0, blue: 0xF3 / 255.0, alpha: 1.0))
-            : Color(uiColor: UIColor(red: 0x29 / 255.0, green: 0x0B / 255.0, blue: 0x00 / 255.0, alpha: 1.0))
-    }
-
-    private var foregroundColor: Color {
-        colorScheme == .dark
-            ? Color(uiColor: UIColor(red: 0x29 / 255.0, green: 0x0B / 255.0, blue: 0x00 / 255.0, alpha: 1.0))
-            : .white
-    }
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let fill = SaltAccessiblePalette.prominentFill(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let ink = SaltAccessiblePalette.onProminentFill(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let disabledFill: Color = reduceTransparency
+            ? (colorScheme == .dark ? Color(uiColor: .systemGray4) : Color(uiColor: .systemGray5))
+            : Color(uiColor: .tertiarySystemFill)
+
         configuration.label
             .font(.headline.weight(.semibold))
-            .foregroundStyle(foregroundColor)
+            .foregroundStyle(isEnabled ? ink : Color(uiColor: .secondaryLabel))
             .frame(maxWidth: .infinity)
             .frame(height: 50)
-            .background(backgroundColor, in: .capsule)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .background(isEnabled ? fill : disabledFill, in: .capsule)
+            .overlay {
+                if colorSchemeContrast == .increased || !isEnabled {
+                    Capsule(style: .continuous)
+                        .strokeBorder(
+                            SaltAccessiblePalette.borderColor(
+                                scheme: colorScheme,
+                                contrast: colorSchemeContrast,
+                                emphasized: isEnabled && colorSchemeContrast == .increased
+                            ),
+                            lineWidth: SaltAccessiblePalette.borderWidth(
+                                contrast: colorSchemeContrast,
+                                emphasized: isEnabled && colorSchemeContrast == .increased
+                            )
+                        )
+                }
+            }
+            .contentShape(.capsule)
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
             .opacity(configuration.isPressed ? 0.9 : 1.0)
+            .animation(reduceMotion ? nil : .spring(duration: 0.16, bounce: 0), value: configuration.isPressed)
+    }
+}
             .animation(.snappy(duration: 0.15, extraBounce: 0.1), value: configuration.isPressed)
     }
 }

@@ -84,14 +84,7 @@ struct ReceiveDetentSheet: View {
                 let address = btcService.currentReceiveAddress
                 if !address.isEmpty {
                     if let qr = QRCodeImageGenerator.generate(from: "bitcoin:\(address)") {
-                        Image(uiImage: qr)
-                            .interpolation(.none)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 164, height: 164)
-                            .padding(14)
-                            .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+                        AccessibleQRCodeCard(image: qr, size: 164, padding: 14, cornerRadius: 20)
                     }
 
                     Text(address)
@@ -113,20 +106,16 @@ struct ReceiveDetentSheet: View {
                         } label: {
                             Label(copiedAddress ? "Copied!" : "Copy Address", systemImage: copiedAddress ? "checkmark" : "doc.on.doc.fill")
                                 .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 44)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .clipShape(Capsule())
+                        .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 44, fullWidth: true))
 
                         Button {
                             _ = btcService.rotateFreshReceiveAddress()
                         } label: {
                             Image(systemName: "arrow.triangle.2.circlepath")
-                                .frame(width: 44, height: 44)
+                                .frame(width: 24, height: 24)
                         }
-                        .buttonStyle(.bordered)
-                        .clipShape(Circle())
+                        .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 10, minHeight: 44))
                         .accessibilityLabel("Rotate Fresh Address")
                     }
                     .padding(.horizontal, 24)
@@ -150,11 +139,8 @@ struct ReceiveDetentSheet: View {
                     } label: {
                         Text("Create Sovereign Bitcoin Wallet")
                             .font(.subheadline.weight(.semibold))
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 10)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .clipShape(Capsule())
+                    .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 20, verticalPadding: 10))
 
                     if let statusMsg = btcError ?? btcService.statusMessage {
                         Text(statusMsg)
@@ -186,14 +172,7 @@ struct ReceiveDetentSheet: View {
 
                 if let pubkey = cashuService.ownReceivingPubkeyHex,
                    let qr = QRCodeImageGenerator.generate(from: pubkey) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 150, height: 150)
-                        .padding(12)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.08), radius: 8, y: 4)
+                    AccessibleQRCodeCard(image: qr, size: 150, padding: 12, cornerRadius: 18)
 
                     Text("Share P2PK Key for eCash Checks")
                         .font(.footnote.weight(.medium))
@@ -205,11 +184,8 @@ struct ReceiveDetentSheet: View {
                 } label: {
                     Label("Tap eCash Money Order Card", systemImage: "wave.3.right.circle.fill")
                         .font(.subheadline.weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
                 }
-                .buttonStyle(.borderedProminent)
-                .clipShape(Capsule())
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 46, fullWidth: true))
                 .padding(.horizontal, 24)
             }
             .padding(.vertical, 16)
@@ -233,11 +209,8 @@ struct ReceiveDetentSheet: View {
                 } label: {
                     Text("Add Wallet")
                         .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 20)
-                        .padding(.vertical, 10)
                 }
-                .buttonStyle(.borderedProminent)
-                .clipShape(Capsule())
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 20, verticalPadding: 10))
                 .padding(.bottom, 20)
                 Spacer(minLength: 0)
             }
@@ -264,29 +237,17 @@ struct ReceiveDetentSheet: View {
 
 private struct EthereumQRCodePanel: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @EnvironmentObject private var appearance: Appearance
     let address: String
     let copied: Bool
     let onCopy: () -> Void
-
-    private var copyButtonForeground: Color {
-        if copied {
-            return .white
-        }
-        return colorScheme == .dark ? Color(red: 0x29 / 255.0, green: 0x0B / 255.0, blue: 0x00 / 255.0) : .white
-    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 14) {
                 if let qrImage = QRCodeImageGenerator.generate(from: address) {
-                    Image(uiImage: qrImage)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 164, height: 164)
-                        .padding(14)
-                        .background(Color.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: Color.black.opacity(0.08), radius: 10, y: 4)
+                    AccessibleQRCodeCard(image: qrImage, size: 164, padding: 14, cornerRadius: 20)
                 }
 
                 VStack(spacing: 6) {
@@ -312,24 +273,24 @@ private struct EthereumQRCodePanel: View {
                             Text(copied ? "Copied!" : "Copy Address")
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(copyButtonForeground)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(
-                            copied ? Color.green : OrchardDesign.Colors.primaryAccent,
-                            in: Capsule(style: .continuous)
-                        )
                     }
-                    .buttonStyle(TactileButtonStyle(isStatic: false, haptic: nil))
+                    .buttonStyle(
+                        SaltProminentButtonStyle(
+                            appColor: appearance.currentAppColor,
+                            overrideFill: copied
+                                ? SaltAccessiblePalette.positiveFillRGB(scheme: colorScheme, contrast: colorSchemeContrast)
+                                : nil,
+                            minHeight: 46,
+                            fullWidth: true
+                        )
+                    )
 
                     ShareLink(item: address) {
                         Image(systemName: "square.and.arrow.up")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(OrchardDesign.Colors.buttonSymbol)
-                            .frame(width: 46, height: 46)
-                            .background(Color.primary.opacity(0.08), in: Circle())
+                            .frame(width: 24, height: 24)
                     }
-                    .buttonStyle(TactileButtonStyle(isStatic: false, haptic: .light))
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 11, verticalPadding: 11, minHeight: 46))
                     .accessibilityLabel("Share Address")
                 }
                 .padding(.horizontal, 24)

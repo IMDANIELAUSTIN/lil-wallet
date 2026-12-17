@@ -14,6 +14,8 @@ import UIKit
 struct AddFundsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
 
@@ -134,11 +136,13 @@ struct AddFundsSheet: View {
                         } label: {
                             Text(preset)
                                 .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, OrchardDesign.Spacing.micro)
-                                .frame(minHeight: OrchardDesign.Spacing.minimumTouchTarget)
-                                .background(OrchardDesign.Colors.secondaryBackground, in: .capsule)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(
+                            SaltSelectableChipButtonStyle(
+                                isSelected: ethAmountText == preset,
+                                appColor: appearance.currentAppColor
+                            )
+                        )
                         .accessibilityLabel("\(preset) ETH")
                     }
                 }
@@ -155,27 +159,23 @@ struct AddFundsSheet: View {
                 Button {
                     showAddWalletSheet = true
                 } label: {
-                    HStack {
-                        Spacer()
-                        Text("Add Wallet First")
-                            .font(.body.weight(.semibold))
-                        Spacer()
-                    }
-                    .frame(minHeight: OrchardDesign.Spacing.minimumTouchTarget)
+                    Text("Add Wallet First")
+                        .font(.body.weight(.semibold))
                 }
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: OrchardDesign.Spacing.minimumTouchTarget, fullWidth: true))
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
             } else {
                 Button {
                     createEthereumRequest()
                 } label: {
-                    HStack {
-                        Spacer()
-                        Text("Create Request QR")
-                            .font(.body.weight(.semibold))
-                        Spacer()
-                    }
-                    .frame(minHeight: OrchardDesign.Spacing.minimumTouchTarget)
+                    Text("Create Request QR")
+                        .font(.body.weight(.semibold))
                 }
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: OrchardDesign.Spacing.minimumTouchTarget, fullWidth: true))
                 .disabled(!hasValidEthAmountOrEmpty)
+                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                .listRowBackground(Color.clear)
             }
         } footer: {
             if activeEthereumAddress.isEmpty {
@@ -190,14 +190,13 @@ struct AddFundsSheet: View {
     private func ethereumRequestSection(for request: String) -> some View {
         Section {
             if let qr = QRCodeImageGenerator.generate(from: request, scale: 8) {
-                Image(uiImage: qr)
-                    .interpolation(.none)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(maxWidth: .infinity)
-                    .frame(maxHeight: 220)
-                    .padding(.vertical, 6)
-                    .accessibilityLabel("Ethereum payment request QR code")
+                HStack {
+                    Spacer()
+                    AccessibleQRCodeCard(image: qr, size: 196, padding: 14, cornerRadius: 20)
+                        .accessibilityLabel("Ethereum payment request QR code")
+                    Spacer()
+                }
+                .padding(.vertical, 6)
             }
 
             Text(request)
@@ -253,12 +252,12 @@ struct AddFundsSheet: View {
         if let uri = generatedBitcoinURI {
             Section("Bitcoin BIP-21 Request") {
                 if let qr = QRCodeImageGenerator.generate(from: uri, scale: 8) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 200)
-                        .padding(.vertical, 6)
+                    HStack {
+                        Spacer()
+                        AccessibleQRCodeCard(image: qr, size: 184, padding: 14, cornerRadius: 20)
+                        Spacer()
+                    }
+                    .padding(.vertical, 6)
                 }
                 Text(uri)
                     .font(.caption.monospaced())
@@ -339,11 +338,13 @@ struct AddFundsSheet: View {
                         } label: {
                             Text(preset.formatted(.number.grouping(.automatic)))
                                 .font(.subheadline.weight(.medium))
-                                .padding(.horizontal, OrchardDesign.Spacing.micro)
-                                .frame(minHeight: OrchardDesign.Spacing.minimumTouchTarget)
-                                .background(OrchardDesign.Colors.secondaryBackground, in: .capsule)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(
+                            SaltSelectableChipButtonStyle(
+                                isSelected: satsAmountText == String(preset),
+                                appColor: appearance.currentAppColor
+                            )
+                        )
                         .accessibilityLabel("\(preset) sats")
                     }
                 }

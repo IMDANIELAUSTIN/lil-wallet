@@ -12,6 +12,8 @@ struct AppIconPickerView: View {
     @EnvironmentObject var appearance: Appearance
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     @AppStorage("isProVersionUnlocked") private var isProVersionUnlocked = false
     @State private var iconManager = AppIconManager.shared
@@ -26,7 +28,11 @@ struct AppIconPickerView: View {
 
     var body: some View {
         let appFont = appearance.getAppFont()
-        let accentColor = appearance.getAppColor()
+        let accentColor = SaltAccessiblePalette.accessibleAccentText(
+            for: appearance.currentAppColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
 
         ScrollView {
             VStack(spacing: 24) {
@@ -277,6 +283,7 @@ private struct AppIconGridTile: View {
                         .resizable()
                         .scaledToFit()
                         .clipShape(AppIconSquircleShape())
+                        .accessibilityIgnoresInvertColors(true)
                         .overlay(
                             AppIconSquircleShape()
                                 .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
@@ -297,7 +304,7 @@ private struct AppIconGridTile: View {
                                     .font(.system(size: 11, weight: .semibold))
                                     .foregroundStyle(.primary)
                                     .padding(6)
-                                    .background(.ultraThinMaterial, in: Circle())
+                                    .saltAdaptiveMaterial(.ultraThinMaterial, in: Circle())
                                     .padding(6)
                             }
                         }

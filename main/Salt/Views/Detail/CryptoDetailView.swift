@@ -10,6 +10,7 @@ import Charts
 
 struct CryptoDetailView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @State private var chartSeries: MarketAssetSeries?
@@ -68,7 +69,7 @@ struct CryptoDetailView: View {
                                 x: .value("Date", candle.date),
                                 y: .value("Price", candle.close)
                             )
-                            .foregroundStyle(appearance.getAppColor())
+                            .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
                             .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round))
                             .interpolationMethod(.monotone)
                         }
@@ -86,13 +87,13 @@ struct CryptoDetailView: View {
                             }
                             .font(.system(.caption2, design: appFont).weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .background(
-                                chartRange == range ? appearance.getAppColor().opacity(0.18) : Color.primary.opacity(0.06),
-                                in: Capsule()
+                            .buttonStyle(
+                                SaltSelectableChipButtonStyle(
+                                    isSelected: chartRange == range,
+                                    appColor: appearance.currentAppColor,
+                                    compact: true
+                                )
                             )
-                            .foregroundStyle(chartRange == range ? appearance.getAppColor() : .secondary)
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -108,7 +109,11 @@ struct CryptoDetailView: View {
                     Spacer()
                     Label(token.percentChange(), systemImage: token.percentChange().contains("-") ? "arrow.down" : "arrow.up")
                         .font(.system(.headline, design: appFont))
-                        .foregroundStyle(token.percentChange().contains("-") ? .red : .green)
+                        .foregroundStyle(
+                            token.percentChange().contains("-")
+                                ? SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                : SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                        )
                         .contentTransition(.numericText(value: token.price?.relative_change ?? 0))
                         .animation(.default, value: token.price?.relative_change ?? 0)
                 }
@@ -146,7 +151,7 @@ struct CryptoDetailView: View {
                             .font(.system(.body, design: appFont))
                     })
                 }
-                .foregroundStyle(appearance.getAppColor())
+                .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
             }
         }
         .navigationTitle(token.name)

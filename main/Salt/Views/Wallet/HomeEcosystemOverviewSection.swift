@@ -14,6 +14,8 @@ import SwiftUI
 struct HomeEcosystemOverviewSection: View {
     @EnvironmentObject private var wallet: Wallet
     @EnvironmentObject private var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     @State private var bitcoinService = BitcoinWalletService.shared
     @State private var cashuService = CashuWalletService.shared
@@ -25,29 +27,36 @@ struct HomeEcosystemOverviewSection: View {
 
     var body: some View {
         let appFont = appearance.getAppFont()
-        let accent = appearance.getAppColor()
+        let appColor = appearance.currentAppColor
+        let accentText = SaltAccessiblePalette.accessibleAccentText(
+            for: appColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
 
         VStack(spacing: 16) {
             if let banner = statusCoordinator.latestEventBanner {
                 HStack(spacing: 10) {
                     Image(systemName: "bolt.horizontal.circle.fill")
-                        .foregroundStyle(accent)
+                        .foregroundStyle(accentText)
                     Text(banner)
                         .font(.system(.caption, design: appFont).weight(.semibold))
+                        .foregroundStyle(Color.appPrimary)
                     Spacer()
                     Button("Dismiss") {
                         statusCoordinator.latestEventBanner = nil
                     }
-                    .font(.system(.caption2, design: appFont))
+                    .font(.system(.caption2, design: appFont).weight(.semibold))
+                    .foregroundStyle(accentText)
                 }
                 .padding(12)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .saltAdaptiveMaterial(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
 
             UnifiedWatchlistCardView()
                 .environmentObject(appearance)
 
-            multiRailQuickActionsCard(appFont: appFont, accent: accent)
+            multiRailQuickActionsCard(appFont: appFont, appColor: appColor, accentText: accentText)
         }
         .task {
             await statusCoordinator.refreshOutbox()
@@ -68,18 +77,20 @@ struct HomeEcosystemOverviewSection: View {
     }
 
     @ViewBuilder
-    private func multiRailQuickActionsCard(appFont: Font.Design, accent: Color) -> some View {
+    private func multiRailQuickActionsCard(appFont: Font.Design, appColor: AppColor, accentText: Color) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Bitcoin & Cashu NTAG215")
                 .font(.system(.headline, design: appFont).weight(.bold))
+                .foregroundStyle(Color.appPrimary)
 
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Bitcoin", systemImage: "bitcoinsign.circle.fill")
                         .font(.system(.caption, design: appFont).weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
                     Text("\(bitcoinService.balance.totalSats) sats")
                         .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .foregroundStyle(Color.appPrimary)
                     Text(bitcoinService.selectedNetwork.displayName)
                         .font(.system(.caption2, design: appFont))
                         .foregroundStyle(.secondary)
@@ -88,13 +99,20 @@ struct HomeEcosystemOverviewSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    if colorSchemeContrast == .increased {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Cashu eCash", systemImage: "wave.3.right.circle.fill")
                         .font(.system(.caption, design: appFont).weight(.semibold))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(accentText)
                     Text("\(cashuService.totalBalanceSats) sats")
                         .font(.system(.subheadline, design: .rounded).weight(.bold))
+                        .foregroundStyle(Color.appPrimary)
                     Text("NTAG215 Money Orders")
                         .font(.system(.caption2, design: appFont))
                         .foregroundStyle(.secondary)
@@ -103,6 +121,12 @@ struct HomeEcosystemOverviewSection: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay {
+                    if colorSchemeContrast == .increased {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                    }
+                }
             }
 
             HStack(spacing: 10) {
@@ -111,23 +135,20 @@ struct HomeEcosystemOverviewSection: View {
                 } label: {
                     Label("Write eCash Check", systemImage: "signature")
                         .font(.system(.caption, design: appFont).weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-                .clipShape(Capsule())
+                .buttonStyle(SaltProminentButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 10, minHeight: 42, fullWidth: true))
 
                 Button {
                     showMoneyOrderSheet = true
                 } label: {
                     Label("Tap Money Order", systemImage: "sensor.tag.radiowaves.forward.fill")
                         .font(.system(.caption, design: appFont).weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 10, minHeight: 42, fullWidth: true))
             }
 
             Button {
@@ -135,16 +156,21 @@ struct HomeEcosystemOverviewSection: View {
             } label: {
                 Label("Configure Multi-Address Pay Card (NTAG215)", systemImage: "creditcard.and.123")
                     .font(.system(.caption, design: appFont).weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
-            .buttonStyle(.bordered)
-            .clipShape(Capsule())
+            .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 10, minHeight: 42, fullWidth: true))
         }
         .padding(16)
         .background(
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
+        .overlay {
+            if colorSchemeContrast == .increased {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1.25)
+            }
+        }
     }
 }

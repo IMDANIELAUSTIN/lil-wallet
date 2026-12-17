@@ -16,6 +16,8 @@ struct PayDetentSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
 
@@ -87,7 +89,11 @@ struct PayDetentSheet: View {
                     if decodedPayload == nil {
                         Text(errorMessage ?? nfcController.errorMessage ?? captionText)
                             .font(.subheadline)
-                            .foregroundStyle((errorMessage != nil || nfcController.errorMessage != nil) ? Color.red : Color.secondary)
+                            .foregroundStyle(
+                                (errorMessage != nil || nfcController.errorMessage != nil)
+                                    ? SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                    : Color.secondary
+                            )
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(minHeight: 38, alignment: .top)
@@ -96,6 +102,7 @@ struct PayDetentSheet: View {
 
                         PaySecondaryInputRow(
                             showsNFC: nfcController.isAvailableForDisplay,
+                            appColor: appearance.currentAppColor,
                             onTapNFC: {
                                 OrchardMotion.HapticStyle.light.fire()
                                 nfcController.beginScan(
@@ -123,8 +130,7 @@ struct PayDetentSheet: View {
                                     Label("Claim Money Order", systemImage: "wave.3.right")
                                         .font(.caption.weight(.semibold))
                                 }
-                                .buttonStyle(.bordered)
-                                .clipShape(Capsule())
+                                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 36))
 
                                 Button {
                                     showWriteCheckSheet = true
@@ -132,8 +138,7 @@ struct PayDetentSheet: View {
                                     Label("Write eCash Check", systemImage: "signature")
                                         .font(.caption.weight(.semibold))
                                 }
-                                .buttonStyle(.bordered)
-                                .clipShape(Capsule())
+                                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 36))
                             }
                         }
                     }
@@ -333,6 +338,7 @@ private struct PayCameraViewfinder: View {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         }
+        .accessibilityIgnoresInvertColors(true)
         .animation(OrchardMotion.snappy, value: isProcessing)
     }
 
@@ -352,6 +358,7 @@ private struct PayCameraViewfinder: View {
 
 private struct PaySecondaryInputRow: View {
     let showsNFC: Bool
+    let appColor: AppColor
     let onTapNFC: () -> Void
     let onTapPaste: () -> Void
 
@@ -361,26 +368,21 @@ private struct PaySecondaryInputRow: View {
                 Button(action: onTapNFC) {
                     Label("Scan NFC Tag", systemImage: "wave.3.right")
                         .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 36))
             }
 
             Button(action: onTapPaste) {
                 Label("Paste", systemImage: "doc.on.clipboard")
                     .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
             }
-            .buttonStyle(.bordered)
-            .clipShape(Capsule())
+            .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 36))
         }
     }
 }
 
 private struct ScannedPayloadResultCard: View {
+    @EnvironmentObject private var appearance: Appearance
     let payload: DecodedPaymentPayload
     let copiedValue: Bool
     let watchedConfirmation: Bool
@@ -439,7 +441,7 @@ private struct ScannedPayloadResultCard: View {
                         )
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(PrimaryCapsuleButtonStyle())
+                    .buttonStyle(PrimaryCapsuleButtonStyle(appColor: appearance.currentAppColor))
                 } else if let url = payload.openURL {
                     Button {
                         onOpenExternal(url)
@@ -450,18 +452,15 @@ private struct ScannedPayloadResultCard: View {
                         )
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(PrimaryCapsuleButtonStyle())
+                    .buttonStyle(PrimaryCapsuleButtonStyle(appColor: appearance.currentAppColor))
                 }
 
                 HStack(spacing: 10) {
                     Button(action: onCopy) {
                         Label(copiedValue ? "Copied" : "Copy", systemImage: copiedValue ? "checkmark" : "doc.on.doc")
                             .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
                     }
-                    .buttonStyle(.bordered)
-                    .clipShape(Capsule())
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
 
                     if let watchAddress = payload.watchableEthereumAddress {
                         Button {
@@ -469,11 +468,8 @@ private struct ScannedPayloadResultCard: View {
                         } label: {
                             Label(watchedConfirmation ? "Watching" : "Watch Wallet", systemImage: watchedConfirmation ? "checkmark.circle.fill" : "eye")
                                 .font(.subheadline.weight(.semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 10)
                         }
-                        .buttonStyle(.bordered)
-                        .clipShape(Capsule())
+                        .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
                         .disabled(watchedConfirmation)
                     }
                 }

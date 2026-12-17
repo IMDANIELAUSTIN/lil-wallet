@@ -85,6 +85,7 @@ struct CapsuleScrubber: View {
     @State private var isDragging = false
     @State private var dragFraction: Double = 0
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     private var displayedProgress: Double {
         min(max(isDragging ? dragFraction : progress, 0), 1)
@@ -93,11 +94,11 @@ struct CapsuleScrubber: View {
     var body: some View {
         let trackHeight: CGFloat = isDragging ? 10 : 7
         let unfilledColor: Color = colorScheme == .dark
-            ? Color.white.opacity(0.20)
-            : Color.primary.opacity(0.15)
+            ? Color.white.opacity(colorSchemeContrast == .increased ? 0.32 : 0.20)
+            : Color.primary.opacity(colorSchemeContrast == .increased ? 0.26 : 0.15)
         let filledColor: Color = colorScheme == .dark
-            ? Color.white.opacity(isDragging ? 0.92 : 0.72)
-            : Color.primary.opacity(isDragging ? 0.80 : 0.50)
+            ? Color.white.opacity(isDragging || colorSchemeContrast == .increased ? 0.96 : 0.72)
+            : Color.primary.opacity(isDragging || colorSchemeContrast == .increased ? 0.92 : 0.50)
 
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
@@ -147,15 +148,16 @@ struct CapsuleVolumeSlider: View {
 
     @State private var isDragging = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
         let trackHeight: CGFloat = isDragging ? 9 : 7
         let unfilledColor: Color = colorScheme == .dark
-            ? Color.white.opacity(0.20)
-            : Color.primary.opacity(0.15)
+            ? Color.white.opacity(colorSchemeContrast == .increased ? 0.32 : 0.20)
+            : Color.primary.opacity(colorSchemeContrast == .increased ? 0.26 : 0.15)
         let filledColor: Color = colorScheme == .dark
-            ? Color.white.opacity(isDragging ? 0.92 : 0.72)
-            : Color.primary.opacity(isDragging ? 0.80 : 0.50)
+            ? Color.white.opacity(isDragging || colorSchemeContrast == .increased ? 0.96 : 0.72)
+            : Color.primary.opacity(isDragging || colorSchemeContrast == .increased ? 0.92 : 0.50)
 
         HStack(spacing: 12) {
             Button {
@@ -235,11 +237,7 @@ struct CircularGlassIconLabel: View {
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(isActive ? activeColor : Color.appPrimary.opacity(0.85))
             .frame(width: size, height: size)
-            .glassEffect(.regular.interactive(), in: .circle)
-            .overlay(
-                Circle()
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.6)
-            )
+            .saltAdaptiveGlass(in: Circle())
             .contentShape(Circle())
     }
 }

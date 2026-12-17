@@ -9,6 +9,8 @@ import SwiftUI
 
 struct AvatarView: View {
     @EnvironmentObject var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     let text: String
     var iconURL: String? = nil
     
@@ -28,13 +30,15 @@ struct AvatarView: View {
     }
     
     var placeholder: some View {
-        ZStack {
+        let fill = SaltAccessiblePalette.prominentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let ink = SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        return ZStack {
             Text(text.prefix(1).uppercased())
                 .font(.system(.headline, design: appearance.getAppFont()))
-                .foregroundStyle(Color(.systemBackground))
+                .foregroundStyle(ink)
         }
         .frame(width: 40, height: 40)
-        .background(appearance.getAppColor())
+        .background(fill)
         .clipShape(Circle())
     }
 }

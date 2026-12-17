@@ -272,6 +272,8 @@ public struct ChatDetailView: View {
     public var onStartCall: ((Bool) -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var messageText = ""
     @State private var pendingAttachments: [PendingAttachment] = []
@@ -425,22 +427,27 @@ public struct ChatDetailView: View {
             .padding(.horizontal, composerBarInset)
             .padding(.vertical, OrchardDesign.Spacing.nano)
             .background {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
-                    .mask {
-                        LinearGradient(
-                            stops: [
-                                .init(color: .clear, location: 0),
-                                .init(color: .black.opacity(0.35), location: 0.15),
-                                .init(color: .black.opacity(0.85), location: 0.32),
-                                .init(color: .black, location: 0.48),
-                                .init(color: .black, location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    }
-                    .ignoresSafeArea(edges: .bottom)
+                if reduceTransparency {
+                    OrchardDesign.Colors.background
+                        .ignoresSafeArea(edges: .bottom)
+                } else {
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .mask {
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0),
+                                    .init(color: .black.opacity(0.35), location: 0.15),
+                                    .init(color: .black.opacity(0.85), location: 0.32),
+                                    .init(color: .black, location: 0.48),
+                                    .init(color: .black, location: 1.0)
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        }
+                        .ignoresSafeArea(edges: .bottom)
+                }
             }
             .animation(OrchardMotion.snappy, value: pendingAttachments.count)
             .animation(OrchardMotion.snappy, value: canSend)
@@ -1244,6 +1251,7 @@ public struct ChatDetailView: View {
                                 Image(uiImage: thumb)
                                     .resizable()
                                     .scaledToFill()
+                                    .accessibilityIgnoresInvertColors(true)
                             } else {
                                 ZStack {
                                     Rectangle().fill(.quaternary)
@@ -1344,8 +1352,14 @@ public struct ChatDetailView: View {
                         .foregroundStyle(OrchardDesign.Colors.imessageBlue)
                         .frame(width: composerButtonDiameter, height: composerButtonDiameter)
                         .background(colorScheme == .light ? Color(uiColor: .systemGray6) : Color.clear, in: Circle())
-                        .glassEffect(.clear.interactive(), in: Circle())
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                        .saltAdaptiveGlass(in: Circle(), clear: true)
+                        .overlay(
+                            Circle()
+                                .strokeBorder(
+                                    SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                    lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                                )
+                        )
                         .shadow(color: .black.opacity(0.04), radius: 3, x: 0, y: 1.5)
                 }
                 .keepsKeyboardActiveOnTap()
@@ -1398,21 +1412,25 @@ public struct ChatDetailView: View {
                 }
                 .frame(minHeight: OrchardDesign.Spacing.minimumTouchTarget)
                 .background(
-                    colorScheme == .light ? Color(uiColor: .systemGray6).opacity(0.85) : Color.clear,
+                    (reduceTransparency || colorScheme == .light)
+                        ? Color(uiColor: .secondarySystemGroupedBackground)
+                        : Color.clear,
                     in: scheduledSendDate == nil
                         ? AnyShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
                         : AnyShape(RoundedRectangle(cornerRadius: bubbleCornerRadius, style: .continuous))
                 )
-                .glassEffect(
-                    .clear,
-                    in: scheduledSendDate == nil
-                        ? AnyShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        : AnyShape(RoundedRectangle(cornerRadius: bubbleCornerRadius, style: .continuous))
-                )
+                .modifier(OptionalComposerGlassModifier(
+                    useGlass: !reduceTransparency,
+                    isScheduled: scheduledSendDate != nil,
+                    bubbleCornerRadius: bubbleCornerRadius
+                ))
                 .overlay {
                     if scheduledSendDate == nil {
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+                            .strokeBorder(
+                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                            )
                     } else {
                         RoundedRectangle(cornerRadius: bubbleCornerRadius, style: .continuous)
                             .stroke(scheduledAccent, style: Self.scheduledDashStyle)
@@ -1459,8 +1477,14 @@ public struct ChatDetailView: View {
                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.primary)
                     .frame(width: 38, height: 38)
                     .background(colorScheme == .light ? Color(uiColor: .systemGray6) : Color.clear, in: Circle())
-                    .glassEffect(.clear.interactive(), in: Circle())
-                    .overlay(Circle().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.18) : Color.primary.opacity(0.12), lineWidth: 0.5))
+                    .saltAdaptiveGlass(in: Circle(), clear: true)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                            )
+                    )
                     .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1.5)
             }
             .buttonStyle(.plain)
@@ -1531,8 +1555,14 @@ public struct ChatDetailView: View {
                     .foregroundStyle(colorScheme == .dark ? Color.white : Color.primary)
                     .frame(width: 38, height: 38)
                     .background(colorScheme == .light ? Color(uiColor: .systemGray6) : Color.clear, in: Circle())
-                    .glassEffect(.clear.interactive(), in: Circle())
-                    .overlay(Circle().strokeBorder(colorScheme == .dark ? Color.white.opacity(0.18) : Color.primary.opacity(0.12), lineWidth: 0.5))
+                    .saltAdaptiveGlass(in: Circle(), clear: true)
+                    .overlay(
+                        Circle()
+                            .strokeBorder(
+                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                            )
+                    )
                     .shadow(color: .black.opacity(0.06), radius: 3, x: 0, y: 1.5)
             }
             .buttonStyle(.plain)
@@ -1866,5 +1896,24 @@ public struct ChatDetailView: View {
             scheduledSendDate = nil
         }
         OrchardMotion.HapticStyle.light.fire()
+    }
+}
+
+private struct OptionalComposerGlassModifier: ViewModifier {
+    let useGlass: Bool
+    let isScheduled: Bool
+    let bubbleCornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        if useGlass {
+            content.glassEffect(
+                .clear,
+                in: !isScheduled
+                    ? AnyShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    : AnyShape(RoundedRectangle(cornerRadius: bubbleCornerRadius, style: .continuous))
+            )
+        } else {
+            content
+        }
     }
 }

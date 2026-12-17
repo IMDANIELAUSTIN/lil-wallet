@@ -11,6 +11,8 @@ import SwiftUI
 
 struct ConfigurePayCardSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var wallet: Wallet
     @EnvironmentObject private var appearance: Appearance
 
@@ -97,7 +99,7 @@ struct ConfigurePayCardSheet: View {
                         Label("Auto-Fill My Salt Addresses", systemImage: "wand.and.stars")
                             .font(.system(.subheadline, design: appFont).weight(.semibold))
                     }
-                    .tint(accent)
+                    .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
                 } header: {
                     Text("Card Identity")
                 }
@@ -177,7 +179,7 @@ struct ConfigurePayCardSheet: View {
                             Spacer()
                             Text("\(preview.bytes) / 504 bytes")
                                 .font(.system(.caption, design: .monospaced).weight(.semibold))
-                                .foregroundStyle(.green)
+                                .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                         }
                         ProgressView(
                             value: min(1.0, Double(preview.bytes) / Double(NTAG215BudgetCalculator.usableUserMemoryBytes))
@@ -208,7 +210,7 @@ struct ConfigurePayCardSheet: View {
                     } else if hardwareLockModeIndex == 2 {
                         Label("Permanent Lock fuses NTAG215 lock bytes forever so attackers can never overwrite your addresses. Grab a fresh card if keys rotate.", systemImage: "lock.trianglebadge.exclamationmark.fill")
                             .font(.system(.caption, design: appFont))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 } header: {
                     Text("Card Tamper Protection")
@@ -220,7 +222,7 @@ struct ConfigurePayCardSheet: View {
                     Section {
                         Label(statusMessage, systemImage: "checkmark.circle.fill")
                             .font(.system(.caption, design: appFont).weight(.semibold))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -228,7 +230,7 @@ struct ConfigurePayCardSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(.caption, design: appFont))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -236,13 +238,7 @@ struct ConfigurePayCardSheet: View {
                     Section {
                         HStack {
                             Spacer()
-                            Image(uiImage: qr)
-                                .interpolation(.none)
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 150, height: 150)
-                                .padding(10)
-                                .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            AccessibleQRCodeCard(image: qr, size: 150, padding: 10, cornerRadius: 16)
                             Spacer()
                         }
                     } header: {
@@ -255,6 +251,7 @@ struct ConfigurePayCardSheet: View {
                         title: nfcController.isReadingAvailable ? "Slide to Write Pay Card" : "Slide to Generate Card Link",
                         confirmedTitle: isWriting ? "Hold NTAG215 Card Near Top…" : "Card Written",
                         tint: accent,
+                        appColor: appearance.currentAppColor,
                         isDisabled: preview.url == nil || isWriting,
                         isProcessing: false
                     ) {

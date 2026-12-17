@@ -113,6 +113,8 @@
 		86FC00022755E000006E6295 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00012755E000006E6295 /* AppIconManager.swift */; };
 		86FC00042755E000006E6295 /* AppIconPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00032755E000006E6295 /* AppIconPickerView.swift */; };
 		86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00052755E000006E6295 /* AppIconManagerTests.swift */; };
+		86FD00022755F000006E6295 /* SaltAccessibleDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */; };
+		86FD00042755F000006E6295 /* SaltAccessibilityContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -237,6 +239,8 @@
 		86FC00012755E000006E6295 /* AppIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManager.swift; sourceTree = "<group>"; };
 		86FC00032755E000006E6295 /* AppIconPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconPickerView.swift; sourceTree = "<group>"; };
 		86FC00052755E000006E6295 /* AppIconManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManagerTests.swift; sourceTree = "<group>"; };
+		86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAccessibleDesign.swift; sourceTree = "<group>"; };
+		86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAccessibilityContrastTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -487,6 +491,7 @@
 				86FA00092755C000006E6295 /* MultiAddressNFCCardTests.swift */,
 				86FB00032755D000006E6295 /* PortfolioBalanceAggregatorTests.swift */,
 				86FC00052755E000006E6295 /* AppIconManagerTests.swift */,
+				86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */,
 			);
 			path = SaltTests;
 			sourceTree = "<group>";
@@ -526,6 +531,7 @@
 			isa = PBXGroup;
 			children = (
 				86FC00012755E000006E6295 /* AppIconManager.swift */,
+				86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */,
 			);
 			path = Appearance;
 			sourceTree = "<group>";
@@ -789,6 +795,7 @@
 				86FB00022755D000006E6295 /* PortfolioBalanceAggregator.swift in Sources */,
 				86FC00022755E000006E6295 /* AppIconManager.swift in Sources */,
 				86FC00042755E000006E6295 /* AppIconPickerView.swift in Sources */,
+				86FD00022755F000006E6295 /* SaltAccessibleDesign.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -804,6 +811,7 @@
 				86FA000A2755C000006E6295 /* MultiAddressNFCCardTests.swift in Sources */,
 				86FB00042755D000006E6295 /* PortfolioBalanceAggregatorTests.swift in Sources */,
 				86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */,
+				86FD00042755F000006E6295 /* SaltAccessibilityContrastTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

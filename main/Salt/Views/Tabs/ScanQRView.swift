@@ -13,6 +13,8 @@ struct ScanQRView: View {
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     
     @State private var selectedMode: ScanMode = .scan
     @State private var isTorchOn = false
@@ -64,20 +66,25 @@ struct ScanQRView: View {
     }
     
     private var scanViewfinder: some View {
-        VStack(spacing: 14) {
+        let accentText = SaltAccessiblePalette.accessibleAccentText(
+            for: appearance.currentAppColor,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+        return VStack(spacing: 14) {
             ZStack {
                 RoundedRectangle(cornerRadius: 28, style: .continuous)
                     .fill(Color(uiColor: .secondarySystemGroupedBackground))
                     .frame(width: 176, height: 176)
                     .overlay(
                         RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .strokeBorder(appearance.getAppColor().opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [12, 8]))
+                            .strokeBorder(accentText.opacity(colorSchemeContrast == .increased ? 0.75 : 0.35), style: StrokeStyle(lineWidth: 2, dash: [12, 8]))
                     )
                 
                 VStack(spacing: 10) {
                     Image(systemName: "qrcode.viewfinder")
                         .font(.system(size: 52, weight: .regular, design: appearance.getAppFont()))
-                        .foregroundStyle(appearance.getAppColor())
+                        .foregroundStyle(accentText)
                     
                     Text("Align QR code inside frame")
                         .font(.system(.caption, design: appearance.getAppFont()))
@@ -102,11 +109,8 @@ struct ScanQRView: View {
                 } label: {
                     Label(isTorchOn ? "Light On" : "Light", systemImage: isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
                         .font(.system(.subheadline, design: appearance.getAppFont()).weight(.medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
                 
                 Button {
                     if let pasted = UIPasteboard.general.string, !pasted.isEmpty {
@@ -115,11 +119,8 @@ struct ScanQRView: View {
                 } label: {
                     Label("Paste Address", systemImage: "doc.on.clipboard")
                         .font(.system(.subheadline, design: appearance.getAppFont()).weight(.medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
             }
         }
     }
@@ -128,14 +129,7 @@ struct ScanQRView: View {
         VStack(spacing: 14) {
             VStack(spacing: 10) {
                 if let qrImage = generateQRCode(from: displayAddress) {
-                    Image(uiImage: qrImage)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 140, height: 140)
-                        .padding(14)
-                        .background(Color.white)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    AccessibleQRCodeCard(image: qrImage, size: 140, padding: 14, cornerRadius: 20)
                 }
                 
                 Text(shortenedAddress)
@@ -157,20 +151,14 @@ struct ScanQRView: View {
                 } label: {
                     Label(copiedAddress ? "Copied" : "Copy Address", systemImage: copiedAddress ? "checkmark.circle.fill" : "doc.on.doc")
                         .font(.system(.subheadline, design: appearance.getAppFont()).weight(.medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
                 
                 ShareLink(item: displayAddress) {
                     Label("Share", systemImage: "square.and.arrow.up")
                         .font(.system(.subheadline, design: appearance.getAppFont()).weight(.medium))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
                 }
-                .buttonStyle(.bordered)
-                .clipShape(Capsule())
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
             }
         }
     }

@@ -10,6 +10,8 @@ import SwiftUI
 
 struct UnifiedStablecoinActionSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var wallet: Wallet
     @EnvironmentObject private var appearance: Appearance
 
@@ -120,7 +122,7 @@ struct UnifiedStablecoinActionSheet: View {
                     if summary.gasSponsorshipAvailable {
                         Label("Gas Sponsored", systemImage: "fuelpump.slash.fill")
                             .font(.system(size: 11, weight: .semibold, design: appFont))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -140,6 +142,12 @@ struct UnifiedStablecoinActionSheet: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 6)
                             .background(accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay {
+                                if colorSchemeContrast == .increased {
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -162,15 +170,8 @@ struct UnifiedStablecoinActionSheet: View {
                         } label: {
                             Label(action.rawValue, systemImage: action.symbolName)
                                 .font(.system(.caption, design: appFont).weight(.semibold))
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .background(
-                                    isSelected ? accent : Color.primary.opacity(0.06),
-                                    in: Capsule()
-                                )
-                                .foregroundStyle(isSelected ? .white : .primary)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(SaltSelectableChipButtonStyle(isSelected: isSelected, appColor: appearance.currentAppColor))
                     }
                 }
                 .padding(.vertical, 4)
@@ -187,12 +188,12 @@ struct UnifiedStablecoinActionSheet: View {
                     .foregroundStyle(.secondary)
             } else {
                 if let qr = QRCodeImageGenerator.generate(from: activeAddress, scale: 8) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 180)
-                        .padding(.vertical, 6)
+                    HStack {
+                        Spacer()
+                        AccessibleQRCodeCard(image: qr, size: 170, padding: 12)
+                        Spacer()
+                    }
+                    .padding(.vertical, 6)
                 }
                 Text(activeAddress)
                     .font(.system(.caption, design: .monospaced))
@@ -217,7 +218,7 @@ struct UnifiedStablecoinActionSheet: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Watch-Only Mode Active", systemImage: "eye.trianglebadge.exclamationmark")
                         .font(.system(.subheadline, design: appFont).weight(.semibold))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
                     Text("You are inspecting a watched Ethereum address. Create or switch to an on-device sovereign signing key to authorize \(selectedAction.rawValue.lowercased()) intents.")
                         .font(.system(.caption, design: appFont))
                         .foregroundStyle(.secondary)
@@ -229,7 +230,7 @@ struct UnifiedStablecoinActionSheet: View {
                         Text(ethereumService.isWeb3SwiftLinked ? "Create Sovereign Signing Key" : "Requires `web3swift` Package")
                             .font(.system(.footnote, design: appFont).weight(.semibold))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 7, minHeight: 36))
                 }
                 .padding(.vertical, 4)
             }
@@ -278,18 +279,20 @@ struct UnifiedStablecoinActionSheet: View {
             Button {
                 submitStablecoinOperation()
             } label: {
-                HStack {
-                    Spacer()
+                HStack(spacing: 8) {
                     if isSubmitting {
                         ProgressView()
+                            .tint(SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
                     } else {
                         Text("\(selectedAction.rawValue) \(amountText) \(assetSymbol)")
                             .font(.system(.body, design: appFont).weight(.semibold))
                     }
-                    Spacer()
                 }
             }
+            .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 48, fullWidth: true))
             .disabled(isWatchOnlyActive || isSubmitting || activeAddress.isEmpty || amountText.isEmpty)
+            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+            .listRowBackground(Color.clear)
         } footer: {
             if let status = stablecoinService.lastStatusMessage {
                 Text(status)
@@ -318,12 +321,11 @@ struct UnifiedStablecoinActionSheet: View {
                                 await stablecoinService.dispatchExistingIntent(intent)
                             }
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .tint(accent)
+                        .font(.system(.caption, design: appFont).weight(.semibold))
+                        .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30, useAccentText: true))
                     } else if intent.state == .confirmed {
                         Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
             }

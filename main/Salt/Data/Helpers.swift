@@ -19,6 +19,10 @@ class Appearance: ObservableObject {
         updateNavBarTypography()
     }
     
+    var currentAppColor: AppColor {
+        appColor
+    }
+
     func getAppColor() -> Color {
         appColor.color
     }
@@ -91,11 +95,16 @@ class Appearance: ObservableObject {
 
 extension UIColor {
     static let appPrimary = UIColor { traitCollection in
+        let isHighContrast = traitCollection.accessibilityContrast == .high
         switch traitCollection.userInterfaceStyle {
         case .dark:
-            return UIColor(red: 0xF6 / 255.0, green: 0xF5 / 255.0, blue: 0xF3 / 255.0, alpha: 1.0)
+            return isHighContrast
+                ? UIColor.white
+                : UIColor(red: 0xF6 / 255.0, green: 0xF5 / 255.0, blue: 0xF3 / 255.0, alpha: 1.0)
         default:
-            return UIColor(red: 0x29 / 255.0, green: 0x0B / 255.0, blue: 0x00 / 255.0, alpha: 1.0)
+            return isHighContrast
+                ? UIColor.black
+                : UIColor(red: 0x29 / 255.0, green: 0x0B / 255.0, blue: 0x00 / 255.0, alpha: 1.0)
         }
     }
 }
@@ -173,6 +182,7 @@ struct ImageView: View {
                 image
                     .resizable()
                     .aspectRatio(1, contentMode: .fill)
+                    .accessibilityIgnoresInvertColors(true)
             case .failure:
                 Color(.secondarySystemGroupedBackground)
                     .overlay {

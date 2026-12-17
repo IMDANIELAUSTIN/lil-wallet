@@ -28,6 +28,8 @@ struct MediaVaultView: View {
     @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
     @EnvironmentObject var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     @State private var searchText: String = ""
     @State private var selectedFilter: VaultFilter = .all
@@ -80,8 +82,7 @@ struct MediaVaultView: View {
                         Label("Import", systemImage: "plus")
                             .font(.system(.subheadline, design: appFont).weight(.semibold))
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(appearance.getAppColor())
+                    .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 36))
                 }
                 .padding(.vertical, 4)
             }
@@ -119,15 +120,8 @@ struct MediaVaultView: View {
                             } label: {
                                 Text(filter.rawValue)
                                     .font(.system(.caption, design: appFont).weight(.semibold))
-                                    .padding(.horizontal, 12)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        isSelected ? appearance.getAppColor() : Color(.secondarySystemGroupedBackground),
-                                        in: Capsule()
-                                    )
-                                    .foregroundStyle(isSelected ? Color(.systemBackground) : Color.appPrimary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(SaltSelectableChipButtonStyle(isSelected: isSelected, appColor: appearance.currentAppColor, compact: true))
                         }
                     }
                     .padding(.vertical, 2)
@@ -269,6 +263,8 @@ private struct MediaVaultRow: View {
     let onEncode: () -> Void
 
     @EnvironmentObject var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
         let appFont = appearance.getAppFont()
@@ -282,6 +278,7 @@ private struct MediaVaultRow: View {
                 )
                 .frame(width: 68, height: 48)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityIgnoresInvertColors(true)
 
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 5) {
@@ -292,7 +289,7 @@ private struct MediaVaultRow: View {
                         if record.isArchived {
                             Image(systemName: "checkmark.seal.fill")
                                 .font(.caption2)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                         }
                     }
 

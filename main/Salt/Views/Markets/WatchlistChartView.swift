@@ -11,6 +11,9 @@ import Charts
 
 struct UnifiedWatchlistCardView: View {
     @EnvironmentObject private var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @State private var marketService = MarketDataService.shared
     @State private var scrubbedDate: Date?
     @State private var showMarketsDetailSheet = false
@@ -28,10 +31,30 @@ struct UnifiedWatchlistCardView: View {
         }
     }
 
+    private static let seriesDashPatterns: [[CGFloat]] = [
+        [],
+        [6, 3],
+        [2, 2],
+        [8, 3, 2, 3],
+        [4, 4]
+    ]
+
+    private func strokeStyle(for symbol: String) -> StrokeStyle {
+        let width: CGFloat = colorSchemeContrast == .increased ? 2.5 : 2.0
+        guard differentiateWithoutColor,
+              let index = marketService.watchlistSymbols.firstIndex(of: symbol) else {
+            return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+        }
+        let pattern = Self.seriesDashPatterns[index % Self.seriesDashPatterns.count]
+        return StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round, dash: pattern)
+    }
+
     var body: some View {
         let appFont = appearance.getAppFont()
-        let accent = appearance.getAppColor()
+        let appColor = appearance.currentAppColor
         let points = marketService.normalizedWatchlistPoints
+        let positiveColor = SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+        let negativeColor = SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -53,9 +76,7 @@ struct UnifiedWatchlistCardView: View {
                     Label("Markets", systemImage: "chart.xyaxis.line")
                         .font(.system(.caption, design: appFont).weight(.semibold))
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(accent)
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 10, verticalPadding: 6, minHeight: 32))
             }
 
             if !scrubbedPoints.isEmpty {
@@ -65,9 +86,10 @@ struct UnifiedWatchlistCardView: View {
                             HStack(spacing: 4) {
                                 Text(pt.symbol)
                                     .font(.system(.caption2, design: appFont).weight(.bold))
+                                    .foregroundStyle(Color.appPrimary)
                                 Text(formattedPercent(pt.percentReturn))
                                     .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                                    .foregroundStyle(pt.percentReturn >= 0 ? .green : .red)
+                                    .foregroundStyle(pt.percentReturn >= 0 ? positiveColor : negativeColor)
                                 if pt.isMarketClosedCarryForward {
                                     Text("Closed")
                                         .font(.system(size: 9, weight: .semibold, design: appFont))
@@ -76,7 +98,7 @@ struct UnifiedWatchlistCardView: View {
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
-                            .background(.thinMaterial, in: Capsule())
+                            .saltAdaptiveMaterial(.thinMaterial, in: Capsule())
                         }
                     }
                 }
@@ -101,7 +123,7 @@ struct UnifiedWatchlistCardView: View {
                             y: .value("Return %", point.percentReturn)
                         )
                         .foregroundStyle(by: .value("Asset", point.symbol))
-                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                        .lineStyle(strokeStyle(for: point.symbol))
                         .interpolationMethod(.monotone)
                     }
 
@@ -136,14 +158,8 @@ struct UnifiedWatchlistCardView: View {
                         Text(range.rawValue)
                             .font(.system(.caption2, design: appFont).weight(.semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
-                            .background(
-                                isSelected ? accent.opacity(0.18) : Color.primary.opacity(0.05),
-                                in: Capsule()
-                            )
-                            .foregroundStyle(isSelected ? accent : .secondary)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SaltSelectableChipButtonStyle(isSelected: isSelected, appColor: appColor, compact: true))
                 }
             }
 
@@ -156,13 +172,19 @@ struct UnifiedWatchlistCardView: View {
                                 .foregroundStyle(.secondary)
                             Text(asset.symbol)
                                 .font(.system(.caption, design: appFont).weight(.bold))
+                                .foregroundStyle(Color.appPrimary)
                             Text(formattedPercent(asset.changePercent))
                                 .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                                .foregroundStyle(asset.changePercent >= 0 ? .green : .red)
+                                .foregroundStyle(asset.changePercent >= 0 ? positiveColor : negativeColor)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .background(Color.primary.opacity(0.05), in: Capsule())
+                        .overlay {
+                            if colorSchemeContrast == .increased {
+                                Capsule().strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                            }
+                        }
                     }
 
                     Button {
@@ -170,12 +192,8 @@ struct UnifiedWatchlistCardView: View {
                     } label: {
                         Label("Add", systemImage: "plus")
                             .font(.system(.caption, design: appFont).weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(accent.opacity(0.14), in: Capsule())
-                            .foregroundStyle(accent)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 10, verticalPadding: 6, minHeight: 30, useAccentText: true))
                 }
             }
         }
@@ -184,6 +202,12 @@ struct UnifiedWatchlistCardView: View {
             Color(uiColor: .secondarySystemGroupedBackground),
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
+        .overlay {
+            if colorSchemeContrast == .increased {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1.25)
+            }
+        }
         .task {
             if marketService.seriesBySymbol.isEmpty {
                 await marketService.refreshWatchlist()
@@ -210,12 +234,15 @@ struct UnifiedWatchlistCardView: View {
 
     private func formattedPercent(_ value: Double) -> String {
         let sign = value >= 0 ? "+" : ""
-        return String(format: "%@%.2f%%", sign, value)
+        let prefix = differentiateWithoutColor ? (value >= 0 ? "▲ " : "▼ ") : ""
+        return String(format: "%@%@%.2f%%", prefix, sign, value)
     }
 }
 
 struct MarketsWatchlistDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var appearance: Appearance
     @State private var marketService = MarketDataService.shared
     @State private var searchText = ""
@@ -287,7 +314,11 @@ struct MarketsWatchlistDetailSheet: View {
                                 }
                             } label: {
                                 Image(systemName: inWatchlist ? "checkmark.circle.fill" : "plus.circle")
-                                    .foregroundStyle(inWatchlist ? .green : appearance.getAppColor())
+                                    .foregroundStyle(
+                                        inWatchlist
+                                            ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                            : SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
@@ -307,6 +338,9 @@ struct MarketsWatchlistDetailSheet: View {
 }
 
 private struct MarketAssetRow: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     let series: MarketAssetSeries
     let appFont: Font.Design
 
@@ -320,7 +354,7 @@ private struct MarketAssetRow: View {
                         .font(.system(size: 10, weight: .semibold, design: appFont))
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
-                        .background(.thinMaterial, in: Capsule())
+                        .saltAdaptiveMaterial(.thinMaterial, in: Capsule())
                 }
                 Text(series.name)
                     .font(.system(.caption, design: appFont))
@@ -333,9 +367,14 @@ private struct MarketAssetRow: View {
                 Text(series.currentPrice, format: .currency(code: "USD"))
                     .font(.system(.subheadline, design: .monospaced).weight(.semibold))
                 let sign = series.changePercent >= 0 ? "+" : ""
-                Text(String(format: "%@%.2f%%", sign, series.changePercent))
+                let arrow = differentiateWithoutColor ? (series.changePercent >= 0 ? "▲ " : "▼ ") : ""
+                Text(String(format: "%@%@%.2f%%", arrow, sign, series.changePercent))
                     .font(.system(.caption, design: .monospaced).weight(.semibold))
-                    .foregroundStyle(series.changePercent >= 0 ? .green : .red)
+                    .foregroundStyle(
+                        series.changePercent >= 0
+                            ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                            : SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
+                    )
             }
         }
     }

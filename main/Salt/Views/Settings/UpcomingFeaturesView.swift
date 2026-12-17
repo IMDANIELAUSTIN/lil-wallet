@@ -10,6 +10,8 @@ import SwiftUI
 /// Roadmap overview showcasing upcoming Salt capabilities and Pro early access.
 struct UpcomingFeaturesView: View {
     @EnvironmentObject var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var selectedFeature: UpcomingFeatureItem?
     @State private var showingProFeaturesSheet = false
 
@@ -93,12 +95,18 @@ struct UpcomingFeaturesView: View {
                             Label(item.title, systemImage: item.symbol)
                                 .foregroundStyle(Color.appPrimary)
                             Spacer()
+                            let warningColor = SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast)
                             Text("Coming Soon")
                                 .font(.caption.bold())
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(warningColor)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 4)
-                                .background(.orange.opacity(0.15), in: .capsule)
+                                .background(warningColor.opacity(0.15), in: .capsule)
+                                .overlay {
+                                    if colorSchemeContrast == .increased {
+                                        Capsule().strokeBorder(warningColor.opacity(0.65), lineWidth: 1)
+                                    }
+                                }
                         }
                     }
                     .buttonStyle(.plain)
@@ -116,7 +124,7 @@ struct UpcomingFeaturesView: View {
                         Text("Support Salt & Unlock Pro")
                     }
                 }
-                .buttonStyle(PrimaryCapsuleButtonStyle())
+                .buttonStyle(PrimaryCapsuleButtonStyle(appColor: appearance.currentAppColor))
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))

@@ -20,6 +20,7 @@ struct SettingsView: View {
     @EnvironmentObject var mediaArchive: MediaArchiveStore
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @AppStorage("appColor") private var appColor = AppColor.monochrome
     @AppStorage("appFont") private var appFont = AppFont.rounded
     @State private var iconManager = AppIconManager.shared
@@ -100,10 +101,16 @@ struct SettingsView: View {
                 
                 Section(content: {
                     Picker(selection: $appColor, label: Text("Color").font(.system(.body, design: appFont))) {
-                        ForEach(Array(AppColor.allCases), id: \.self) {
-                            Text($0.rawValue.capitalized)
+                        ForEach(Array(AppColor.allCases), id: \.self) { option in
+                            Text(option.rawValue.capitalized)
                                 .font(.system(.body, design: appFont))
-                                .foregroundStyle($0 == .monochrome ? Color.primary : $0.color)
+                                .foregroundStyle(
+                                    SaltAccessiblePalette.accessibleAccentText(
+                                        for: option,
+                                        scheme: colorScheme,
+                                        contrast: colorSchemeContrast
+                                    )
+                                )
                         }
                     }
                     
@@ -131,6 +138,7 @@ struct SettingsView: View {
                                 .scaledToFit()
                                 .frame(width: 28, height: 28)
                                 .clipShape(AppIconSquircleShape())
+                                .accessibilityIgnoresInvertColors(true)
                                 .overlay(
                                     AppIconSquircleShape()
                                         .strokeBorder(.primary.opacity(0.12), lineWidth: 0.5)
@@ -267,10 +275,10 @@ struct SettingsView: View {
                         showAddWalletSheet = true
                     } label: {
                         Image(systemName: "plus")
-                            .foregroundStyle(.white)
+                            .foregroundStyle(SaltAccessiblePalette.onProminentFill(for: .blue, scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.blue)
+                    .tint(SaltAccessiblePalette.prominentFill(for: .blue, scheme: colorScheme, contrast: colorSchemeContrast))
                 }
             }
             .alert("Delete Wallet?", isPresented: $showDeleteWalletAlert) {
@@ -295,7 +303,6 @@ struct SettingsView: View {
                 }
                 .tint(appearance.getAppColor())
                 .fontDesign(appFont)
-                .foregroundStyle(Color.appPrimary)
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }

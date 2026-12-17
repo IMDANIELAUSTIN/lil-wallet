@@ -24,6 +24,8 @@ struct CardPaymentReceipt: Identifiable, Equatable, Sendable {
 
 struct TapToPayCardSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var wallet: Wallet
     @EnvironmentObject private var appearance: Appearance
 
@@ -92,7 +94,7 @@ struct TapToPayCardSheet: View {
                         HStack {
                             Image(systemName: "wave.3.right.circle.fill")
                                 .font(.title2)
-                                .foregroundStyle(accent)
+                                .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(matchedTrustedContact?.displayName ?? (cardPayload.label.isEmpty ? "Salt Pay Card" : cardPayload.label))
@@ -100,7 +102,11 @@ struct TapToPayCardSheet: View {
 
                                 Text(matchedTrustedContact != nil ? "Verified Contact Book Recipient" : "Tap-to-Pay Physical NFC Card")
                                     .font(.system(.caption, design: appFont))
-                                    .foregroundStyle(matchedTrustedContact != nil ? .green : .secondary)
+                                    .foregroundStyle(
+                                        matchedTrustedContact != nil
+                                            ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                            : .secondary
+                                    )
                             }
                             Spacer()
                         }
@@ -130,15 +136,8 @@ struct TapToPayCardSheet: View {
                                 } label: {
                                     Label(net.shortBadge, systemImage: net.symbolImage)
                                         .font(.system(.caption, design: appFont).weight(.semibold))
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 8)
-                                        .background(
-                                            isSelected ? accent : Color.primary.opacity(0.06),
-                                            in: Capsule()
-                                        )
-                                        .foregroundStyle(isSelected ? .white : .primary)
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(SaltSelectableChipButtonStyle(isSelected: isSelected, appColor: appearance.currentAppColor))
                             }
                         }
                         .padding(.vertical, 4)
@@ -154,7 +153,7 @@ struct TapToPayCardSheet: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Label("\(selectedNetwork.displayName) Broadcast Coming Soon", systemImage: "clock.badge.checkmark")
                                 .font(.system(.subheadline, design: appFont).weight(.semibold))
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
                             Text("This card already stores the recipient's \(selectedNetwork.shortBadge) address. Copy it below to pay from an external wallet until native \(selectedNetwork.shortBadge) signing launches in Salt.")
                                 .font(.system(.caption, design: appFont))
                                 .foregroundStyle(.secondary)
@@ -163,8 +162,9 @@ struct TapToPayCardSheet: View {
                                     UIPasteboard.general.string = recipientAddr
                                 } label: {
                                     Label("Copy \(selectedNetwork.shortBadge) Address", systemImage: "doc.on.doc")
+                                        .font(.system(.caption, design: appFont).weight(.semibold))
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor))
                             }
                         }
                         .padding(.vertical, 4)
@@ -175,7 +175,7 @@ struct TapToPayCardSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(.caption, design: appFont))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -185,6 +185,7 @@ struct TapToPayCardSheet: View {
                             title: "Slide & Authenticate to Pay",
                             confirmedTitle: isAuthorizingOrSending ? "Signing & Broadcasting…" : "Sent",
                             tint: accent,
+                            appColor: appearance.currentAppColor,
                             isDisabled: isAuthorizingOrSending || amountText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                             isProcessing: isAuthorizingOrSending
                         ) {
@@ -374,6 +375,9 @@ struct TapToPayCardSheet: View {
 
 struct PaymentConfirmationFullScreenView: View {
     @EnvironmentObject private var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var statusCoordinator = RealtimeStatusCoordinator.shared
     @State private var showPulse = false
 
@@ -386,24 +390,28 @@ struct PaymentConfirmationFullScreenView: View {
 
     var body: some View {
         let appFont = appearance.getAppFont()
-        let accent = appearance.getAppColor()
+        let appColor = appearance.currentAppColor
+        let positiveColor = SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+        let accentText = SaltAccessiblePalette.accessibleAccentText(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
 
         VStack(spacing: 24) {
             Spacer()
 
             ZStack {
                 Circle()
-                    .fill(Color.green.opacity(0.14))
+                    .fill(positiveColor.opacity(0.14))
                     .frame(width: 112, height: 112)
-                    .scaleEffect(showPulse ? 1.06 : 0.94)
+                    .scaleEffect(showPulse && !reduceMotion ? 1.06 : 0.94)
                 Image(systemName: "checkmark.circle.fill")
                     .font(.system(size: 76))
-                    .foregroundStyle(.green)
+                    .foregroundStyle(positiveColor)
             }
             .onAppear {
                 OrchardMotion.HapticStyle.success.fire()
-                withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
-                    showPulse = true
+                if !reduceMotion {
+                    withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
+                        showPulse = true
+                    }
                 }
             }
 
@@ -425,7 +433,7 @@ struct PaymentConfirmationFullScreenView: View {
                     Spacer()
                     Text(liveIntent?.state.rawValue.capitalized ?? receipt.statusText)
                         .font(.system(.caption, design: appFont).weight(.semibold))
-                        .foregroundStyle(liveIntent?.state == .confirmed ? .green : accent)
+                        .foregroundStyle(liveIntent?.state == .confirmed ? positiveColor : accentText)
                 }
 
                 if let hash = liveIntent?.chainTxHash ?? receipt.chainTxHash {
@@ -452,7 +460,7 @@ struct PaymentConfirmationFullScreenView: View {
                 }
             }
             .padding(18)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .saltAdaptiveMaterial(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .padding(.horizontal, 24)
 
             Spacer()
@@ -462,11 +470,8 @@ struct PaymentConfirmationFullScreenView: View {
                     ShareLink(item: "Paid \(receipt.amountDisplay) to \(receipt.recipientLabel) (\(receipt.network.displayName)) · Ref: \(hash)") {
                         Label("Share Receipt", systemImage: "square.and.arrow.up")
                             .font(.system(.subheadline, design: appFont).weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
                     }
-                    .buttonStyle(.bordered)
-                    .clipShape(Capsule())
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, minHeight: 46, fullWidth: true))
                 }
 
                 Button {
@@ -474,12 +479,8 @@ struct PaymentConfirmationFullScreenView: View {
                 } label: {
                     Text("Done")
                         .font(.system(.headline, design: appFont).weight(.semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(accent)
-                .clipShape(Capsule())
+                .buttonStyle(SaltProminentButtonStyle(appColor: appColor, minHeight: 50, fullWidth: true))
             }
             .padding(.horizontal, 24)
             .padding(.bottom, 24)

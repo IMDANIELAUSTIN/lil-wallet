@@ -15,6 +15,7 @@ import UIKit
 
 struct ObjectDetailView: View {
     @Environment(\.colorScheme) var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
@@ -96,7 +97,7 @@ struct ObjectDetailView: View {
                                         .lineLimit(1)
                                 }
                             }
-                            .buttonStyle(PrimaryCapsuleButtonStyle())
+                            .buttonStyle(PrimaryCapsuleButtonStyle(appColor: appearance.currentAppColor))
 
                             Button {
                                 OrchardMotion.HapticStyle.light.fire()
@@ -127,7 +128,10 @@ struct ObjectDetailView: View {
                                 )
                                 .overlay(
                                     Capsule()
-                                        .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.6)
+                                        .strokeBorder(
+                                            SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                            lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                                        )
                                 )
                             }
                             .buttonStyle(TransportPressButtonStyle())
@@ -276,11 +280,15 @@ struct ObjectDetailView: View {
                             if didCopyTokenID {
                                 Image(systemName: "checkmark")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.green)
+                                    .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                             }
                             Text(didCopyTokenID ? "Copied" : "#\(object.id)")
                                 .font(.system(.headline, design: appFont).monospacedDigit())
-                                .foregroundStyle(didCopyTokenID ? .green : Color.appPrimary)
+                                .foregroundStyle(
+                                    didCopyTokenID
+                                        ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                        : Color.appPrimary
+                                )
                         }
                     }
                 }
@@ -343,7 +351,7 @@ struct ObjectDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .foregroundStyle(appearance.getAppColor())
+                    .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
 
                     ShareLink(item: permalinkURL) {
                         HStack {
@@ -355,7 +363,7 @@ struct ObjectDetailView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .foregroundStyle(appearance.getAppColor())
+                    .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
                 }
             }
         }
@@ -393,6 +401,7 @@ struct ObjectDetailView: View {
                 .strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08), lineWidth: 0.75)
         )
         .shadow(color: shadowColor, radius: 18, x: 0, y: 10)
+        .accessibilityIgnoresInvertColors(true)
     }
 
     private func heroSecondarySubtitle(for mediaItem: MediaItem?) -> String? {

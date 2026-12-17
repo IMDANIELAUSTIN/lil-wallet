@@ -15,9 +15,15 @@ struct SlideToConfirmSlider: View {
     let title: String
     let confirmedTitle: String
     let tint: Color
+    var appColor: AppColor = .monochrome
     let isDisabled: Bool
     let isProcessing: Bool
     let onConfirm: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var dragOffset: CGFloat = 0
     @State private var didConfirm = false
@@ -27,31 +33,53 @@ struct SlideToConfirmSlider: View {
     private let horizontalInset: CGFloat = 4
 
     var body: some View {
+        let thumbFill = SaltAccessiblePalette.prominentFill(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let thumbInk = SaltAccessiblePalette.onProminentFill(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let trackLabelColor = SaltAccessiblePalette.accessibleAccentText(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
+        let trackSurface: Color = {
+            if isDisabled {
+                return reduceTransparency
+                    ? Color(uiColor: .systemGray5)
+                    : Color.secondary.opacity(0.18)
+            }
+            if reduceTransparency || colorSchemeContrast == .increased {
+                return colorScheme == .dark
+                    ? Color(uiColor: .secondarySystemGroupedBackground)
+                    : Color(uiColor: .secondarySystemGroupedBackground)
+            }
+            return tint.opacity(0.14)
+        }()
+
         GeometryReader { geo in
             let maxTravel = max(1, geo.size.width - thumbSize - (horizontalInset * 2))
             let progress = min(1, max(0, dragOffset / maxTravel))
 
             ZStack(alignment: .leading) {
                 Capsule(style: .continuous)
-                    .fill(isDisabled ? Color.secondary.opacity(0.18) : tint.opacity(0.16))
+                    .fill(trackSurface)
                     .overlay(
                         Capsule(style: .continuous)
-                            .strokeBorder(tint.opacity(0.35), lineWidth: 1)
+                            .strokeBorder(
+                                isDisabled
+                                    ? SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast)
+                                    : trackLabelColor.opacity(colorSchemeContrast == .increased ? 0.85 : 0.35),
+                                lineWidth: colorSchemeContrast == .increased ? 1.5 : 1
+                            )
                     )
 
                 Capsule(style: .continuous)
-                    .fill(tint.opacity(0.28 * progress))
+                    .fill(thumbFill.opacity(0.20 * progress))
                     .frame(width: min(geo.size.width, dragOffset + thumbSize + horizontalInset * 2))
 
                 HStack {
                     Spacer()
                     if isProcessing {
                         ProgressView()
-                            .tint(tint)
+                            .tint(trackLabelColor)
                     } else {
                         Text(didConfirm ? confirmedTitle : title)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isDisabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(tint))
+                            .foregroundStyle(isDisabled ? AnyShapeStyle(.secondary) : AnyShapeStyle(trackLabelColor))
                             .opacity(Double(1.0 - progress * 0.65))
                     }
                     Spacer()
@@ -59,12 +87,12 @@ struct SlideToConfirmSlider: View {
 
                 if !isProcessing {
                     Circle()
-                        .fill(isDisabled ? Color.secondary : tint)
+                        .fill(isDisabled ? Color(uiColor: .systemGray3) : thumbFill)
                         .frame(width: thumbSize, height: thumbSize)
                         .overlay {
                             Image(systemName: didConfirm ? "checkmark" : "chevron.right.2")
                                 .font(.system(size: 16, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(isDisabled ? Color(uiColor: .secondaryLabel) : thumbInk)
                         }
                         .padding(.leading, horizontalInset)
                         .offset(x: didConfirm ? maxTravel : dragOffset)
@@ -82,7 +110,7 @@ struct SlideToConfirmSlider: View {
                                         OrchardMotion.HapticStyle.success.fire()
                                         onConfirm()
                                     } else {
-                                        withAnimation(.spring(duration: 0.25, bounce: 0.15)) {
+                                        withAnimation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.15)) {
                                             dragOffset = 0
                                         }
                                     }
@@ -91,7 +119,17 @@ struct SlideToConfirmSlider: View {
                 }
             }
             .frame(height: trackHeight)
-            .opacity(isDisabled ? 0.65 : 1)
+            .opacity(isDisabled ? 0.72 : 1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(didConfirm ? confirmedTitle : title)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction {
+                guard !isDisabled, !didConfirm, !isProcessing else { return }
+                didConfirm = true
+                dragOffset = maxTravel
+                OrchardMotion.HapticStyle.success.fire()
+                onConfirm()
+            }
         }
         .frame(height: trackHeight)
     }
@@ -101,6 +139,8 @@ struct SlideToConfirmSlider: View {
 
 struct WriteECashCheckSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var appearance: Appearance
 
     @State private var contactsStore = ContactBookStore.shared
@@ -154,7 +194,7 @@ struct WriteECashCheckSheet: View {
                     Section {
                         Label(statusMessage, systemImage: "checkmark.circle.fill")
                             .font(.system(.caption, design: appFont).weight(.semibold))
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -162,7 +202,7 @@ struct WriteECashCheckSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.system(.caption, design: appFont))
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
                     }
                 }
 
@@ -173,6 +213,7 @@ struct WriteECashCheckSheet: View {
                             : "Slide to Prepare eCash Check",
                         confirmedTitle: isWritingTag ? "Hold NTAG215 Card Near Top…" : "Check Prepared",
                         tint: accent,
+                        appColor: appearance.currentAppColor,
                         isDisabled: selectedContact == nil || parsedSats == 0 || isWritingTag,
                         isProcessing: false
                     ) {
@@ -226,7 +267,7 @@ struct WriteECashCheckSheet: View {
                         Label("Add Contact Now", systemImage: "person.badge.plus")
                             .font(.system(.footnote, design: appFont).weight(.semibold))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
                 }
                 .padding(.vertical, 4)
             } else {
@@ -273,8 +314,7 @@ struct WriteECashCheckSheet: View {
                                 amountText = String(val)
                             }
                             .font(.system(.caption, design: appFont).weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .tint(accent)
+                            .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 6, minHeight: 34, useAccentText: true))
                         }
                     }
                 }
@@ -287,9 +327,16 @@ struct WriteECashCheckSheet: View {
                             systemImage: "cpu"
                         )
                         Spacer()
-                        Text(fitsInline ? "~\(estimatedInlineBytes) / 504B (Direct Card)" : ">504B (Encrypted Relay)")
-                            .font(.system(.caption2, design: .monospaced).weight(.semibold))
-                            .foregroundStyle(fitsInline ? .green : .orange)
+                        Label(
+                            fitsInline ? "~\(estimatedInlineBytes) / 504B (Direct Card)" : ">504B (Encrypted Relay)",
+                            systemImage: fitsInline ? "checkmark.circle.fill" : "icloud.and.arrow.up"
+                        )
+                        .font(.system(.caption2, design: .monospaced).weight(.semibold))
+                        .foregroundStyle(
+                            fitsInline
+                                ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                : SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast)
+                        )
                     }
                     .font(.system(.caption, design: appFont))
 
@@ -340,7 +387,7 @@ struct WriteECashCheckSheet: View {
             } else if hardwareLockSelection == 2 {
                 Label("Warning: OTP write-lock permanently fuses the NTAG215 card so it can never be rewritten.", systemImage: "exclamationmark.octagon.fill")
                     .font(.system(.caption, design: appFont))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
             }
 
             if SaltBackendConfig.networkEnvironment == .testnet {
@@ -404,6 +451,8 @@ struct WriteECashCheckSheet: View {
 
 struct ReceiveECashMoneyOrderSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var appearance: Appearance
 
     let initialUniversalLinkURL: URL?
@@ -437,7 +486,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                 if let statusMessage {
                     Label(statusMessage, systemImage: "checkmark.seal.fill")
                         .font(.system(.subheadline, design: appFont).weight(.semibold))
-                        .foregroundStyle(.green)
+                        .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -445,7 +494,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.system(.caption, design: appFont))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
                 }
@@ -472,7 +521,7 @@ struct ReceiveECashMoneyOrderSheet: View {
         VStack(spacing: 16) {
             Image(systemName: "wave.3.right.circle.fill")
                 .font(.system(size: 56))
-                .foregroundStyle(accent)
+                .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
 
             Text("Tap or Re-Tap Card to Claim")
                 .font(.system(.title3, design: appFont).weight(.bold))
@@ -490,11 +539,8 @@ struct ReceiveECashMoneyOrderSheet: View {
                     systemImage: "sensor.tag.radiowaves.forward.fill"
                 )
                 .font(.system(.subheadline, design: appFont).weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 12)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(accent)
+            .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 48, fullWidth: true))
             .disabled(!nfcController.isReadingAvailable || isReadingCard)
         }
         .padding(.top, 24)
@@ -510,6 +556,9 @@ struct ReceiveECashMoneyOrderSheet: View {
         case .inlineV4Token(let token, let lock):
             let payableToMe = cashuService.isPayableToThisDevice(lock: lock)
             let isDemo = token.memo == "TESTNET HARDWARE DEMO"
+            let positiveColor = SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+            let negativeColor = SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
+            let accentText = SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -518,16 +567,24 @@ struct ReceiveECashMoneyOrderSheet: View {
                         systemImage: lock == nil ? "banknote.fill" : "lock.shield.fill"
                     )
                     .font(.system(.subheadline, design: appFont).weight(.semibold))
-                    .foregroundStyle(payableToMe ? accent : .red)
+                    .foregroundStyle(payableToMe ? accentText : negativeColor)
 
                     Spacer()
 
-                    Text(payableToMe ? "Payable to You" : "Locked to Another Key")
-                        .font(.system(.caption2, design: appFont).weight(.bold))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background((payableToMe ? Color.green : Color.red).opacity(0.16), in: Capsule())
-                        .foregroundStyle(payableToMe ? .green : .red)
+                    Label(
+                        payableToMe ? "Payable to You" : "Locked to Another Key",
+                        systemImage: payableToMe ? "checkmark.circle.fill" : "lock.slash.fill"
+                    )
+                    .font(.system(.caption2, design: appFont).weight(.bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background((payableToMe ? positiveColor : negativeColor).opacity(0.16), in: Capsule())
+                    .overlay {
+                        if colorSchemeContrast == .increased {
+                            Capsule().strokeBorder((payableToMe ? positiveColor : negativeColor).opacity(0.7), lineWidth: 1)
+                        }
+                    }
+                    .foregroundStyle(payableToMe ? positiveColor : negativeColor)
                 }
 
                 Divider()
@@ -555,13 +612,14 @@ struct ReceiveECashMoneyOrderSheet: View {
                 if isDemo {
                     Label("Testnet blank-card hardware simulation payload (no real sats moved).", systemImage: "info.circle")
                         .font(.system(.caption, design: appFont))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
                 }
 
                 SlideToConfirmSlider(
                     title: "Slide to Confirm Claim",
                     confirmedTitle: "Settled to Salt Vault",
                     tint: accent,
+                    appColor: appearance.currentAppColor,
                     isDisabled: !payableToMe || isSettling || statusMessage != nil,
                     isProcessing: isSettling
                 ) {
@@ -569,7 +627,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                 }
             }
             .padding(18)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .saltAdaptiveMaterial(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
 
         case .rawTokenString(let tokenStr):
             VStack(spacing: 14) {
@@ -583,6 +641,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                     title: "Slide to Sweep Token",
                     confirmedTitle: "Token Swept",
                     tint: accent,
+                    appColor: appearance.currentAppColor,
                     isDisabled: isSettling || statusMessage != nil,
                     isProcessing: isSettling
                 ) {

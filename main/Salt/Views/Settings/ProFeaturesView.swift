@@ -15,6 +15,8 @@ struct ProFeaturesView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject var appearance: Appearance
 
     @AppStorage("isProVersionUnlocked") private var isProVersionUnlocked = false
@@ -188,7 +190,7 @@ struct ProFeaturesView: View {
                     .foregroundStyle(.primary)
             }
             .padding(24)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .saltAdaptiveMaterial(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .transition(.scale(scale: 0.92).combined(with: .opacity))
 
         case .success(let name):
@@ -200,7 +202,7 @@ struct ProFeaturesView: View {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 56))
                     .foregroundStyle(.pink)
-                    .symbolEffect(.bounce, options: .repeating)
+                    .symbolEffect(.bounce, options: .repeating, isActive: !reduceMotion)
 
                 Text("Thank You!")
                     .font(.title2.bold())
@@ -220,11 +222,11 @@ struct ProFeaturesView: View {
                         purchaseState = .idle
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(appearance.getAppColor())
+                .font(.headline.weight(.semibold))
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 24, verticalPadding: 10))
             }
             .padding(24)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .saltAdaptiveMaterial(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .frame(maxWidth: 320)
             .transition(.scale(scale: 0.92).combined(with: .opacity))
 
@@ -236,7 +238,7 @@ struct ProFeaturesView: View {
             VStack(spacing: 18) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 48))
-                    .foregroundStyle(.yellow)
+                    .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
 
                 Text("Purchase Failed")
                     .font(.title3.bold())
@@ -252,11 +254,11 @@ struct ProFeaturesView: View {
                         purchaseState = .idle
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(appearance.getAppColor())
+                .font(.headline.weight(.semibold))
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 24, verticalPadding: 10))
             }
             .padding(24)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .saltAdaptiveMaterial(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .frame(maxWidth: 320)
             .transition(.scale(scale: 0.92).combined(with: .opacity))
 

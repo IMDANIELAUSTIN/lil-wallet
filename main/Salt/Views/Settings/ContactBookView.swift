@@ -10,6 +10,8 @@ import SwiftUI
 
 struct ContactBookView: View {
     @EnvironmentObject private var appearance: Appearance
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @State private var store = ContactBookStore.shared
     @State private var cashuService = CashuWalletService.shared
     @State private var showAddSheet = false
@@ -25,7 +27,7 @@ struct ContactBookView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("Verified P2PK Recipients", systemImage: "checkmark.seal.fill")
                         .font(.system(.subheadline, design: appFont).weight(.semibold))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
 
                     Text("Salt restricts \"Write eCash Check\" P2PK hardware locks to contacts saved here so stolen NTAG215 cards cannot be redeemed by strangers.")
                         .font(.system(.caption, design: appFont))
@@ -48,8 +50,7 @@ struct ContactBookView: View {
                                 Label(copiedFeedback ? "Copied" : "Copy", systemImage: copiedFeedback ? "checkmark" : "doc.on.doc")
                                     .font(.system(.caption, design: appFont).weight(.semibold))
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
                         }
 
                         Text(ownHex)
@@ -131,6 +132,7 @@ struct ContactBookView: View {
 }
 
 private struct ContactRowView: View {
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     let contact: TrustedContact
     let appFont: Font.Design
 
@@ -144,7 +146,7 @@ private struct ContactRowView: View {
                     .font(.system(.caption2, design: .monospaced).weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(.thinMaterial, in: Capsule())
+                    .saltAdaptiveMaterial(.thinMaterial, in: Capsule())
             }
 
             Text(contact.shortPubkeyFingerprint)
@@ -154,7 +156,7 @@ private struct ContactRowView: View {
             if let npub = contact.npubString {
                 Text(npub)
                     .font(.system(.caption2, design: .monospaced))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(colorSchemeContrast == .increased ? .secondary : .tertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -172,6 +174,8 @@ private struct ContactRowView: View {
 
 struct AddTrustedContactSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @EnvironmentObject private var appearance: Appearance
     @State private var store = ContactBookStore.shared
 
@@ -213,22 +217,24 @@ struct AddTrustedContactSheet: View {
                             }
                         } label: {
                             Label("Paste", systemImage: "doc.on.clipboard")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 7, minHeight: 36))
 
                         Button {
                             showQRScanner = true
                         } label: {
                             Label("Scan QR", systemImage: "qrcode.viewfinder")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 7, minHeight: 36))
                     }
 
                     if let normalizedPreview {
                         VStack(alignment: .leading, spacing: 4) {
                             Label("Valid Secp256k1 Key", systemImage: "checkmark.circle.fill")
                                 .font(.system(.caption, design: appFont).weight(.semibold))
-                                .foregroundStyle(.green)
+                                .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                             Text("Fingerprint: \(ContactKeyParser.sha256VerificationCode(for: normalizedPreview))")
                                 .font(.system(.caption2, design: .monospaced))
                                 .foregroundStyle(.secondary)
@@ -303,6 +309,7 @@ struct AddTrustedContactSheet: View {
                         }
                     )
                     .ignoresSafeArea()
+                    .accessibilityIgnoresInvertColors(true)
                     .navigationTitle("Scan Contact Key")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
@@ -324,14 +331,7 @@ private struct OwnKeyQRSheet: View {
         NavigationStack {
             VStack(spacing: 16) {
                 if let qr = QRCodeImageGenerator.generate(from: pubkeyHex) {
-                    Image(uiImage: qr)
-                        .interpolation(.none)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 220, height: 220)
-                        .padding(16)
-                        .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+                    AccessibleQRCodeCard(image: qr, size: 220, padding: 16, cornerRadius: 20)
                 }
 
                 Text(pubkeyHex)
