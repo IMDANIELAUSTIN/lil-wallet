@@ -1182,6 +1182,29 @@ final class CashuWalletService {
         }
     }
 
+    nonisolated static let mintCustodialRiskDisclosure = "Cashu mints are custodial issuers. Your recovery phrase and NUT-13 counters can only restore eCash if the mint remains online and honors redemptions. Preserve mint URLs and withdraw large balances to self-custodial Bitcoin."
+
+    func exportNUT13RecoveryMetadata() -> CashuNUT13RecoveryMetadata {
+        var counters: [String: UInt32] = [:]
+        for proof in storedProofs {
+            counters[proof.keysetId, default: 0] += 1
+        }
+        return CashuNUT13RecoveryMetadata(
+            mintURLs: activeMintURL.isEmpty ? [] : [activeMintURL],
+            keysetCounters: counters,
+            trackedProofCount: storedProofs.count,
+            trackedBalanceSats: totalBalanceSats,
+            custodialRiskNotice: Self.mintCustodialRiskDisclosure
+        )
+    }
+
+    func restoreMintMetadata(from metadata: CashuNUT13RecoveryMetadata) {
+        if let firstMint = metadata.mintURLs.first, !firstMint.isEmpty {
+            activeMintURL = firstMint
+        }
+        statusMessage = "Restored Cashu mint metadata (\(metadata.mintURLs.first ?? activeMintURL)). Note: Mint balances remain custodial."
+    }
+
     private func persistProofs() async throws {
         let url = storageURL(Self.proofFileName)
         let sealed = try await HybridPQVault.shared.sealCodable(storedProofs, context: Self.vaultContext)
@@ -1189,9 +1212,7 @@ final class CashuWalletService {
     }
 
     private func storageURL(_ fileName: String) -> URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SaltVault", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
         return dir.appendingPathComponent(fileName)
     }
 }

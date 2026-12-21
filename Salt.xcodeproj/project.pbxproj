@@ -135,6 +135,14 @@
 		86FE002227560000006E6295 /* PlaidAndNetWorthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */; };
 		86FF000227562000006E6295 /* FFmpegCompliance in Resources */ = {isa = PBXBuildFile; fileRef = 86FF000127562000006E6295 /* FFmpegCompliance */; };
 		86FF000427562000006E6295 /* FFmpegComplianceBundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */; };
+		86FF000727561000006E6295 /* BitcoinDevKit in Frameworks */ = {isa = PBXBuildFile; productRef = 86FF000627561000006E6295 /* BitcoinDevKit */; };
+		86FF001127561000006E6295 /* Argon2idKDF.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001027561000006E6295 /* Argon2idKDF.swift */; };
+		86FF001327561000006E6295 /* SensorDiceEntropyEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001227561000006E6295 /* SensorDiceEntropyEngine.swift */; };
+		86FF001527561000006E6295 /* PostQuantumSeedRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001427561000006E6295 /* PostQuantumSeedRecovery.swift */; };
+		86FF001727561000006E6295 /* DicePhysicsTraySceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001627561000006E6295 /* DicePhysicsTraySceneView.swift */; };
+		86FF001927561000006E6295 /* DiceEntropySeedForgeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001827561000006E6295 /* DiceEntropySeedForgeSheet.swift */; };
+		86FF001B27561000006E6295 /* BitcoinVaultDetailSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001A27561000006E6295 /* BitcoinVaultDetailSheet.swift */; };
+		86FF001D27561000006E6295 /* BitcoinBDKAndEntropyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF001C27561000006E6295 /* BitcoinBDKAndEntropyTests.swift */; };
 		8A7E000227560100006E6295 /* EdgeRevealPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7E000127560100006E6295 /* EdgeRevealPanel.swift */; };
 /* End PBXBuildFile section */
 
@@ -281,6 +289,13 @@
 		86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaidAndNetWorthTests.swift; sourceTree = "<group>"; };
 		86FF000127562000006E6295 /* FFmpegCompliance */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FFmpegCompliance; path = Documentation/FFmpegCompliance; sourceTree = "<group>"; };
 		86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FFmpegComplianceBundleTests.swift; sourceTree = "<group>"; };
+		86FF001027561000006E6295 /* Argon2idKDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Argon2idKDF.swift; sourceTree = "<group>"; };
+		86FF001227561000006E6295 /* SensorDiceEntropyEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorDiceEntropyEngine.swift; sourceTree = "<group>"; };
+		86FF001427561000006E6295 /* PostQuantumSeedRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PostQuantumSeedRecovery.swift; sourceTree = "<group>"; };
+		86FF001627561000006E6295 /* DicePhysicsTraySceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DicePhysicsTraySceneView.swift; sourceTree = "<group>"; };
+		86FF001827561000006E6295 /* DiceEntropySeedForgeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiceEntropySeedForgeSheet.swift; sourceTree = "<group>"; };
+		86FF001A27561000006E6295 /* BitcoinVaultDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitcoinVaultDetailSheet.swift; sourceTree = "<group>"; };
+		86FF001C27561000006E6295 /* BitcoinBDKAndEntropyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitcoinBDKAndEntropyTests.swift; sourceTree = "<group>"; };
 		8A7E000127560100006E6295 /* EdgeRevealPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeRevealPanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -300,6 +315,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				86D0001427558000006E6295 /* SaltMediaCore in Frameworks */,
+				86FF000727561000006E6295 /* BitcoinDevKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -543,6 +559,7 @@
 				86FE001F27560000006E6295 /* UBIPaperTradingTests.swift */,
 				86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */,
 				86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */,
+				86FF001C27561000006E6295 /* BitcoinBDKAndEntropyTests.swift */,
 			);
 			path = SaltTests;
 			sourceTree = "<group>";
@@ -561,6 +578,9 @@
 				86F900192755B000006E6295 /* HomeEcosystemOverviewSection.swift */,
 				86FA00052755C000006E6295 /* ConfigurePayCardSheet.swift */,
 				86FA00072755C000006E6295 /* TapToPayCardSheet.swift */,
+				86FF001627561000006E6295 /* DicePhysicsTraySceneView.swift */,
+				86FF001827561000006E6295 /* DiceEntropySeedForgeSheet.swift */,
+				86FF001A27561000006E6295 /* BitcoinVaultDetailSheet.swift */,
 			);
 			path = Wallet;
 			sourceTree = "<group>";
@@ -587,6 +607,9 @@
 				86F900012755B000006E6295 /* HybridPQVault.swift */,
 				86F900032755B000006E6295 /* AppAttestClient.swift */,
 				86FA00032755C000006E6295 /* BiometricSpendAuthorizer.swift */,
+				86FF001027561000006E6295 /* Argon2idKDF.swift */,
+				86FF001227561000006E6295 /* SensorDiceEntropyEngine.swift */,
+				86FF001427561000006E6295 /* PostQuantumSeedRecovery.swift */,
 			);
 			path = Security;
 			sourceTree = "<group>";
@@ -742,6 +765,7 @@
 			name = SaltTests;
 			packageProductDependencies = (
 				86D0001327558000006E6295 /* SaltMediaCore */,
+				86FF000627561000006E6295 /* BitcoinDevKit */,
 			);
 			productName = SaltTests;
 			productReference = 86D0900227558000006E6295 /* SaltTests.xctest */;
@@ -924,6 +948,12 @@
 				86FE001827560000006E6295 /* UBIPaperTradingSheet.swift in Sources */,
 				86FE001A27560000006E6295 /* PlaidPortfolioService.swift in Sources */,
 				86FE001C27560000006E6295 /* PlaidLinkAccountsSheet.swift in Sources */,
+				86FF001127561000006E6295 /* Argon2idKDF.swift in Sources */,
+				86FF001327561000006E6295 /* SensorDiceEntropyEngine.swift in Sources */,
+				86FF001527561000006E6295 /* PostQuantumSeedRecovery.swift in Sources */,
+				86FF001727561000006E6295 /* DicePhysicsTraySceneView.swift in Sources */,
+				86FF001927561000006E6295 /* DiceEntropySeedForgeSheet.swift in Sources */,
+				86FF001B27561000006E6295 /* BitcoinVaultDetailSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -944,6 +974,7 @@
 				86FE002027560000006E6295 /* UBIPaperTradingTests.swift in Sources */,
 				86FE002227560000006E6295 /* PlaidAndNetWorthTests.swift in Sources */,
 				86FF000427562000006E6295 /* FFmpegComplianceBundleTests.swift in Sources */,
+				86FF001D27561000006E6295 /* BitcoinBDKAndEntropyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1316,6 +1347,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */;
 			productName = SaltMediaCore;
+		};
+		86FF000627561000006E6295 /* BitcoinDevKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D3EAB1766DBB2B3A6B15FCB8 /* XCRemoteSwiftPackageReference "bdk-swift" */;
+			productName = BitcoinDevKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 

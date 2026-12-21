@@ -25,6 +25,7 @@ struct HomeEcosystemOverviewSection: View {
     @State private var showWriteCheckSheet = false
     @State private var showMoneyOrderSheet = false
     @State private var showConfigurePayCardSheet = false
+    @State private var showBitcoinVaultSheet = false
     @State private var tipCoordinator = SaltTipCoordinator.shared
     private let watchlistMarketsTip = WatchlistMarketsTip()
     private let multiRailVaultTip = MultiRailVaultTip()
@@ -94,6 +95,10 @@ struct HomeEcosystemOverviewSection: View {
                 .environmentObject(wallet)
                 .environmentObject(appearance)
         }
+        .sheet(isPresented: $showBitcoinVaultSheet) {
+            BitcoinVaultDetailSheet()
+                .environmentObject(appearance)
+        }
     }
 
     @ViewBuilder
@@ -104,27 +109,39 @@ struct HomeEcosystemOverviewSection: View {
                 .foregroundStyle(Color.appPrimary)
 
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("Bitcoin", systemImage: "bitcoinsign.circle.fill")
-                        .font(.system(.caption, design: appFont).weight(.semibold))
-                        .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
-                    Text("\(bitcoinService.balance.totalSats) sats")
-                        .font(.system(.subheadline, design: .rounded).weight(.bold))
-                        .foregroundStyle(Color.appPrimary)
-                    Text(bitcoinService.selectedNetwork.displayName)
-                        .font(.system(.caption2, design: appFont))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay {
-                    if colorSchemeContrast == .increased {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                Button {
+                    showBitcoinVaultSheet = true
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 4) {
+                            Label("Bitcoin", systemImage: "bitcoinsign.circle.fill")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
+                            Spacer()
+                            if bitcoinService.isSyncing {
+                                ProgressView()
+                                    .controlSize(.mini)
+                            }
+                        }
+                        Text("\(bitcoinService.balance.totalSats) sats")
+                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .foregroundStyle(Color.appPrimary)
+                        Text(bitcoinService.hasSovereignWallet ? bitcoinService.selectedScriptStandard.shortBadge : bitcoinService.selectedNetwork.displayName)
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay {
+                        if colorSchemeContrast == .increased {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast), lineWidth: 1)
+                        }
                     }
                 }
+                .buttonStyle(.plain)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Cashu eCash", systemImage: "wave.3.right.circle.fill")

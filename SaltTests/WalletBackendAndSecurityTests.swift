@@ -77,7 +77,7 @@ struct WalletBackendAndSecurityTests {
     }
 }
 
-@Suite("BitcoinDevKit Sovereign Taproot Wallet")
+@Suite("BitcoinDevKit Sovereign Wallet (BIP-84 Default & BIP-86 Taproot)")
 @MainActor
 struct BitcoinDevKitWalletTests {
     private func makeIsolatedVaultDirectory() -> URL {
@@ -87,13 +87,13 @@ struct BitcoinDevKitWalletTests {
         return dir
     }
 
-    @Test("BitcoinDevKit is linked and SALT_ENABLE_BDK is active in Salt target")
+    @Test("BitcoinDevKit is linked and active in Salt target")
     func bdkLinkedFlagActive() {
         #expect(BitcoinWalletService.shared.isBDKLinked == true)
     }
 
-    @Test("Provisions BIP-86 Taproot wallet, rotates fresh addresses, and reloads persisted SQLite vault")
-    func provisionRotateAndReloadTaprootWallet() async throws {
+    @Test("Provisions BIP-84 Native SegWit default & BIP-86 Taproot wallets, rotates fresh addresses, and reloads persisted SQLite vault")
+    func provisionRotateAndReloadWallets() async throws {
         let tempDir = makeIsolatedVaultDirectory()
         defer { try? FileManager.default.removeItem(at: tempDir) }
 
@@ -102,15 +102,16 @@ struct BitcoinDevKitWalletTests {
 
         try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
         #expect(service.hasSovereignWallet == true)
+        #expect(service.selectedScriptStandard == .bip84NativeSegWit)
 
         let firstAddress = service.currentReceiveAddress
-        #expect(firstAddress.hasPrefix("tb1p"))
+        #expect(firstAddress.hasPrefix("tb1q"))
 
         let bip21 = service.buildBIP21RequestURI(sats: 10_000)
         #expect(bip21 == "bitcoin:\(firstAddress)?amount=0.0001")
 
         let secondAddress = service.rotateFreshReceiveAddress()
-        #expect(secondAddress.hasPrefix("tb1p"))
+        #expect(secondAddress.hasPrefix("tb1q"))
         #expect(secondAddress != firstAddress)
         #expect(service.rotatedReceiveCount == 1)
 
@@ -118,10 +119,17 @@ struct BitcoinDevKitWalletTests {
         let reloaded = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
         #expect(reloaded.hasSovereignWallet == true)
         try await reloaded.createOrLoadSovereignWallet(syncAfterLoad: false)
-        #expect(reloaded.currentReceiveAddress.hasPrefix("tb1p"))
+        #expect(reloaded.currentReceiveAddress.hasPrefix("tb1q"))
+
+        // Explicitly provision BIP-86 Taproot in an isolated vault.
+        let taprootDir = makeIsolatedVaultDirectory()
+        defer { try? FileManager.default.removeItem(at: taprootDir) }
+        let taprootService = BitcoinWalletService(storageDirectory: taprootDir, initialNetwork: .signet)
+        try await taprootService.createOrLoadSovereignWallet(scriptStandard: .bip86Taproot, syncAfterLoad: false)
+        #expect(taprootService.currentReceiveAddress.hasPrefix("tb1p"))
     }
 
-    @Test("Migrates legacy pending-bdk placeholder descriptor file to a live Taproot wallet")
+    @Test("Migrates legacy pending-bdk placeholder descriptor file to a live BIP-84 wallet")
     func migratesLegacyPendingPlaceholder() async throws {
         let tempDir = makeIsolatedVaultDirectory()
         defer { try? FileManager.default.removeItem(at: tempDir) }
@@ -138,7 +146,7 @@ struct BitcoinDevKitWalletTests {
         #expect(service.hasSovereignWallet == true)
 
         try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
-        #expect(service.currentReceiveAddress.hasPrefix("tb1p"))
+        #expect(service.currentReceiveAddress.hasPrefix("tb1q"))
     }
 
     @Test("Validates addresses across networks and surfaces insufficient funds for unfunded wallet")
@@ -158,11 +166,11 @@ struct BitcoinDevKitWalletTests {
             #expect(error == .invalidAddress)
         }
 
-        // Derive a real mainnet Taproot address and ensure Signet rejects cross-network destination
+        // Derive a real mainnet BIP-84 address and ensure Signet rejects cross-network destination
         let mainnetService = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .mainnet)
         try await mainnetService.createOrLoadSovereignWallet(syncAfterLoad: false)
         let validMainnetAddress = mainnetService.currentReceiveAddress
-        #expect(validMainnetAddress.hasPrefix("bc1p"))
+        #expect(validMainnetAddress.hasPrefix("bc1q"))
 
         do {
             _ = try await signetService.sendBitcoin(to: validMainnetAddress, amountSats: 1_000, feeRate: 2.0)
@@ -187,13 +195,13 @@ struct BitcoinDevKitWalletTests {
 
         let service = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
         try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
-        #expect(service.currentReceiveAddress.hasPrefix("tb1p"))
+        #expect(service.currentReceiveAddress.hasPrefix("tb1q"))
 
         service.syncWithGlobalEnvironment(.mainnet)
         #expect(service.selectedNetwork == .mainnet)
         #expect(service.currentReceiveAddress.isEmpty)
 
         try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
-        #expect(service.currentReceiveAddress.hasPrefix("bc1p"))
+        #expect(service.currentReceiveAddress.hasPrefix("bc1q"))
     }
 }

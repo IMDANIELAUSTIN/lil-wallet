@@ -29,6 +29,7 @@ struct SettingsView: View {
         animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
     @State private var showAddWalletSheet = CommandLine.arguments.contains("-openAddWalletSheet")
+    @State private var showBitcoinVaultSheet = false
     @State private var walletToDelete: WalletAddress?
     @State private var showDeleteWalletAlert = CommandLine.arguments.contains("-openDeleteWalletAlert")
     @State private var showingSupportCenterSheet = false
@@ -311,6 +312,19 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+
+                    Button {
+                        showBitcoinVaultSheet = true
+                    } label: {
+                        HStack {
+                            Label("Sovereign Bitcoin Vault & Recovery", systemImage: "bitcoinsign.circle.fill")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text(BitcoinWalletService.shared.isBDKLinked ? "BDK 3.2.0" : "Not Linked")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } header: {
                     Text("Post-Quantum Security Posture")
                 }
@@ -399,6 +413,10 @@ struct SettingsView: View {
                 .fontDesign(appFont)
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
+            }
+            .sheet(isPresented: $showBitcoinVaultSheet) {
+                BitcoinVaultDetailSheet()
+                    .environmentObject(appearance)
             }
             .sheet(isPresented: $showingSupportCenterSheet) {
                 SupportCenterView()

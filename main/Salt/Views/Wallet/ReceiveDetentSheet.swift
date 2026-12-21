@@ -24,6 +24,8 @@ struct ReceiveDetentSheet: View {
     @State private var btcService = BitcoinWalletService.shared
     @State private var cashuService = CashuWalletService.shared
     @State private var showMoneyOrderSheet = false
+    @State private var showSeedForgeSheet = false
+    @State private var showBitcoinVaultSheet = false
     @State private var btcError: String?
     @State private var isProvisioningBitcoin = false
 
@@ -70,6 +72,14 @@ struct ReceiveDetentSheet: View {
                 ReceiveECashMoneyOrderSheet()
                     .environmentObject(appearance)
             }
+            .sheet(isPresented: $showSeedForgeSheet) {
+                DiceEntropySeedForgeSheet()
+                    .environmentObject(appearance)
+            }
+            .sheet(isPresented: $showBitcoinVaultSheet) {
+                BitcoinVaultDetailSheet()
+                    .environmentObject(appearance)
+            }
             .onAppear {
                 selectedAsset = WalletAssetRail(rawValue: selectedAssetRaw) ?? .ethereum
             }
@@ -113,7 +123,7 @@ struct ReceiveDetentSheet: View {
                         }
                         .padding(.horizontal, 28)
                     } else {
-                        Text("\(btcService.selectedNetwork.displayName) · Fresh address rotation protects privacy.")
+                        Text("\(btcService.selectedNetwork.displayName) · \(btcService.selectedScriptStandard.shortBadge) · Fresh address rotation protects privacy.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -139,16 +149,36 @@ struct ReceiveDetentSheet: View {
                         .accessibilityLabel("Rotate Fresh Address")
                     }
                     .padding(.horizontal, 24)
+
+                    HStack(spacing: 12) {
+                        Button {
+                            Task { await btcService.syncEsplora() }
+                        } label: {
+                            if btcService.isSyncing {
+                                ProgressView()
+                            } else {
+                                Label("Sync Esplora", systemImage: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            showBitcoinVaultSheet = true
+                        } label: {
+                            Label("Vault & Send", systemImage: "shield.lefthalf.filled")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 } else {
                     ContentUnavailableView(
                         "Provision Bitcoin Vault",
                         systemImage: "bitcoinsign.circle",
-                        description: Text("Generate a sovereign non-custodial BIP-86 Taproot wallet sealed with Secure Enclave + ML-KEM-768.")
+                        description: Text("Create a sovereign 24-word BIP-39 + BIP-84 Native SegWit wallet with hardware-sealed protection and optional 3D dual-dice entropy.")
                     )
                     Button {
-                        Task {
-                            await provisionOrLoadBitcoinWallet()
-                        }
+                        showSeedForgeSheet = true
                     } label: {
                         HStack(spacing: 8) {
                             if isProvisioningBitcoin {

@@ -122,10 +122,10 @@ actor HybridPQVault {
         return HybridPQSecurityPosture(
             hasSecureEnclave: enclaveReady,
             storageProtectionLabel: enclaveReady
-                ? "Secure Enclave P-256 + NIST ML-KEM-768 + ChaCha20-Poly1305"
-                : "Device Keychain P-256 + NIST ML-KEM-768 + ChaCha20-Poly1305",
+                ? "Secure Enclave (P-256) + Keychain (Device-Only) + ML-KEM-768 Sealing"
+                : "Device Keychain (P-256) + ML-KEM-768 + ChaCha20-Poly1305 Sealing",
             requestAuthLabel: "Apple App Attest + NIST ML-DSA-65",
-            onChainRealityNote: "At-rest storage, backups, and relay channels use hybrid post-quantum cryptography. On-chain Bitcoin, Ethereum EOAs, and Cashu mints still settle using secp256k1; Salt rotates fresh Bitcoin addresses cleanly."
+            onChainRealityNote: "At-rest vault storage and X-Wing backups are post-quantum-ready (not quantum-proof). Apple's Secure Enclave protects keys using NIST P-256 and never directly signs Bitcoin or Ethereum transactions; on-device secp256k1 signatures execute in memory and follow today's chain cryptography."
         )
     }
 
