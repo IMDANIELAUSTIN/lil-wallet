@@ -292,6 +292,20 @@ struct SettingsView: View {
                         .onChange(of: backendBaseURL) { _, newValue in
                             SaltBackendConfig.baseURLString = newValue
                         }
+
+                    NavigationLink {
+                        MeshNetworkSettingsView()
+                            .environmentObject(appearance)
+                    } label: {
+                        HStack {
+                            Label("Mesh & Resilient Networking", systemImage: "dot.radiowaves.left.and.right")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text(SaltMeshCoordinator.shared.participationMode.title)
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } header: {
                     Text("Network & Zero-Secret Relay")
                 } footer: {

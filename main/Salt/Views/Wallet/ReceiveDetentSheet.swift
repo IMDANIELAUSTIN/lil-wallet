@@ -113,7 +113,6 @@ struct ReceiveDetentSheet: View {
                         .truncationMode(.middle)
                         .padding(.horizontal, 24)
 
-<<<<<<< Updated upstream
                     if btcService.isSyncing {
                         HStack(spacing: 6) {
                             ProgressView()
@@ -122,12 +121,6 @@ struct ReceiveDetentSheet: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
-=======
-                    Text("\(btcService.selectedNetwork.displayName) · \(btcService.selectedScriptStandard.shortBadge) · Fresh address rotation protects privacy.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
->>>>>>> Stashed changes
                         .padding(.horizontal, 28)
                     } else {
                         Text("\(btcService.selectedNetwork.displayName) · \(btcService.selectedScriptStandard.shortBadge) · Fresh address rotation protects privacy.")

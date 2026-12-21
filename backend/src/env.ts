@@ -7,6 +7,7 @@ export interface Env {
 
   // Public Wrangler variables
   IOS_BUNDLE_ID: string;
+  ORCHARD_IOS_BUNDLE_ID?: string;
   APPLE_TEAM_ID: string;
   APNS_ENVIRONMENT: string; // "sandbox" | "production"
 

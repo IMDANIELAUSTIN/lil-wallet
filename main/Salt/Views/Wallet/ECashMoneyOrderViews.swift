@@ -158,6 +158,9 @@ struct WriteECashCheckSheet: View {
 
     @State private var preparedEnvelope: CashuMoneyOrderEnvelope?
     @State private var isWritingTag = false
+    @State private var isMintingTestSats = false
+    @State private var isCheckingMintCaps = false
+    @State private var interruptedEntries: [NFCWriteJournalEntry] = []
     @State private var statusMessage: String?
     @State private var errorMessage: String?
     @State private var showAddContactSheet = false
@@ -186,6 +189,10 @@ struct WriteECashCheckSheet: View {
 
         NavigationStack {
             Form {
+                if !interruptedEntries.isEmpty {
+                    interruptedNFCWriteRecoverySection(appFont: appFont)
+                }
+                mintEnvironmentAndExposureSection(appFont: appFont, accent: accent)
                 recipientSection(appFont: appFont)
                 amountAndNTAG215BudgetSection(appFont: appFont, accent: accent)
                 p2pkRefundAndCardLockSection(appFont: appFont)
@@ -240,6 +247,8 @@ struct WriteECashCheckSheet: View {
             }
             .task {
                 await contactsStore.loadIfNeeded()
+                await cashuService.loadVaultState()
+                interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
                 if selectedContactID == nil {
                     selectedContactID = contactsStore.contacts.first?.id
                 }
@@ -248,6 +257,148 @@ struct WriteECashCheckSheet: View {
                 AddTrustedContactSheet()
                     .environmentObject(appearance)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func interruptedNFCWriteRecoverySection(appFont: Font.Design) -> some View {
+        Section {
+            ForEach(interruptedEntries) { entry in
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(
+                        "Interrupted NFC Write • \(entry.amountSats) sats for \(entry.recipientLabel)",
+                        systemImage: "exclamationmark.triangle.fill"
+                    )
+                    .font(.system(.caption, design: appFont).weight(.semibold))
+                    .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
+
+                    if let err = entry.lastError {
+                        Text(err)
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Button {
+                        Task {
+                            do {
+                                let reclaimed = try await cashuService.recoverInterruptedNFCWrite(entry: entry)
+                                interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+                                statusMessage = "Recovered +\(reclaimed) sats back into your Salt Cashu vault."
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                        }
+                    } label: {
+                        Label("Reclaim Proofs to Wallet", systemImage: "arrow.uturn.backward.circle.fill")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 6, minHeight: 34, useAccentText: true))
+                }
+                .padding(.vertical, 4)
+            }
+        } header: {
+            Text("NFC Recovery Journal")
+        }
+    }
+
+    @ViewBuilder
+    private func mintEnvironmentAndExposureSection(appFont: Font.Design, accent: Color) -> some View {
+        let policy = cashuService.activeMintPolicy
+        let ratio = min(1.0, Double(cashuService.totalBalanceSats) / Double(max(1, policy.maxExposureSats)))
+        let caps = policy.capabilities
+
+        Section {
+            Picker("Cashu Environment", selection: Binding(
+                get: { cashuService.activeEnvironment },
+                set: { newEnv in
+                    Task {
+                        await cashuService.switchEnvironment(to: newEnv)
+                        allowTestnetDemo = newEnv.isZeroValueTestEnvironment
+                    }
+                }
+            )) {
+                ForEach(CashuMintEnvironment.allCases) { env in
+                    Text(env.displayName).tag(env)
+                }
+            }
+            .font(.system(.body, design: appFont))
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Settled: \(cashuService.totalBalanceSats) sats")
+                        .font(.system(.caption, design: appFont).weight(.semibold))
+                    Spacer()
+                    Text("Cap: \(policy.maxExposureSats) sats")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                ProgressView(value: ratio)
+                    .tint(ratio > 0.85 ? .orange : accent)
+
+                HStack {
+                    if let caps {
+                        Label(
+                            caps.supportsRecipientLockedChecks ? "NUT-10/11 P2PK Verified" : "NUT-10/11 Unsupported",
+                            systemImage: caps.supportsRecipientLockedChecks ? "checkmark.shield.fill" : "xmark.shield.fill"
+                        )
+                        .font(.system(.caption2, design: appFont).weight(.semibold))
+                        .foregroundStyle(
+                            caps.supportsRecipientLockedChecks
+                                ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                : SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast)
+                        )
+                    } else {
+                        Label("NUT-10/11 Unchecked", systemImage: "questionmark.shield")
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    Button(isCheckingMintCaps ? "Checking…" : "Verify Mint") {
+                        isCheckingMintCaps = true
+                        Task {
+                            do {
+                                _ = try await cashuService.verifyMintCapabilities()
+                                statusMessage = "Verified mint capabilities for \(cashuService.activeMintURL)."
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                            isCheckingMintCaps = false
+                        }
+                    }
+                    .font(.system(.caption2, design: appFont).weight(.semibold))
+                    .disabled(isCheckingMintCaps)
+                }
+            }
+            .padding(.vertical, 2)
+
+            if cashuService.activeEnvironment.isZeroValueTestEnvironment {
+                Button {
+                    isMintingTestSats = true
+                    errorMessage = nil
+                    Task {
+                        do {
+                            let minted = try await cashuService.mintZeroValueTestSats(amountSats: 2_048)
+                            statusMessage = "Minted +\(minted) zero-value test sats (\(cashuService.activeEnvironment.shortBadge))."
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
+                        isMintingTestSats = false
+                    }
+                } label: {
+                    Label(
+                        isMintingTestSats ? "Minting $0 Simulated Sats…" : "Mint 2,048 $0 Test Sats",
+                        systemImage: "sparkles"
+                    )
+                    .font(.system(.subheadline, design: appFont).weight(.semibold))
+                }
+                .disabled(isMintingTestSats)
+            }
+        } header: {
+            Text("Mint Environment & Exposure Cap")
+        } footer: {
+            Text("\(cashuService.activeEnvironment.environmentSummary) \(policy.custodyModel.label).")
         }
     }
 
@@ -421,6 +572,19 @@ struct WriteECashCheckSheet: View {
                 }
 
                 isWritingTag = true
+                let journalEntry = await NFCTransactionJournal.shared.recordPreparedWrite(
+                    checkId: envelope.checkId,
+                    environment: cashuService.activeEnvironment,
+                    mintURL: contact.preferredMintURL ?? cashuService.activeMintURL,
+                    amountSats: parsedSats,
+                    recipientLabel: contact.displayName,
+                    recipientPubkeyHex: contact.pubkeyHex,
+                    cdkOperationId: envelope.cdkOperationId,
+                    encodedToken: envelope.encodedTokenString ?? "",
+                    rawCBORByteCount: envelope.record2Data.count
+                )
+                _ = await NFCTransactionJournal.shared.updateState(id: journalEntry.id, state: .writing)
+
                 let lockMode: NTAG215HardwareLockMode
                 switch hardwareLockSelection {
                 case 1: lockMode = .reversiblePassword(passphrase: tagPassword)
@@ -434,10 +598,22 @@ struct WriteECashCheckSheet: View {
                     onSuccess: { message in
                         isWritingTag = false
                         statusMessage = message
+                        Task {
+                            _ = await NFCTransactionJournal.shared.updateState(id: journalEntry.id, state: .verifiedOnCard)
+                            interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+                        }
                     },
                     onError: { err in
                         isWritingTag = false
                         errorMessage = err
+                        Task {
+                            _ = await NFCTransactionJournal.shared.updateState(
+                                id: journalEntry.id,
+                                state: .interruptedNeedsRecovery,
+                                error: err
+                            )
+                            interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+                        }
                     }
                 )
             } catch {
@@ -616,7 +792,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                 }
 
                 SlideToConfirmSlider(
-                    title: "Slide to Confirm Claim",
+                    title: "Slide to Settle at Mint",
                     confirmedTitle: "Settled to Salt Vault",
                     tint: accent,
                     appColor: appearance.currentAppColor,
@@ -624,6 +800,28 @@ struct ReceiveECashMoneyOrderSheet: View {
                     isProcessing: isSettling
                 ) {
                     claimToken(token, lock: lock)
+                }
+
+                if payableToMe && statusMessage == nil {
+                    Button {
+                        Task {
+                            do {
+                                let receipt = try await cashuService.importIncomingTokenOffline(
+                                    token,
+                                    lock: lock,
+                                    sourceDescription: "Physical NFC Card"
+                                )
+                                statusMessage = "\(receipt.status.displayLabel): \(receipt.amountSats) sats held offline (not yet settled at mint)."
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                        }
+                    } label: {
+                        Label("Verify Offline & Settle Later", systemImage: "checkmark.shield")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 38, useAccentText: true))
                 }
             }
             .padding(18)

@@ -617,22 +617,43 @@ private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate
                             return
                         }
 
-                        if self.lockPermanently {
-                            tag.writeLock { lockError in
-                                let session = sessionBox.value
-                                if let lockError {
-                                    session.invalidate(errorMessage: lockError.localizedDescription)
-                                    self.onError(lockError.localizedDescription)
-                                } else {
-                                    session.alertMessage = "eCash Check written & permanently locked."
-                                    session.invalidate()
-                                    self.onSuccess(capacity)
-                                }
+                        // Mandatory post-write read-back byte-for-byte verification BEFORE
+                        // reporting success or applying irreversible hardware locks.
+                        tag.readNDEF { readBackMessage, readBackError in
+                            let session = sessionBox.value
+                            let tag = tagBox.value
+                            if let readBackError {
+                                let msg = "Post-write read-back failed: \(readBackError.localizedDescription)"
+                                session.invalidate(errorMessage: msg)
+                                self.onError(msg)
+                                return
                             }
-                        } else {
-                            session.alertMessage = "eCash Check written (\(msgSize)B / \(capacity)B)."
-                            session.invalidate()
-                            self.onSuccess(capacity)
+
+                            guard let readBackMessage,
+                                  Self.messagesMatchByteForByte(expected: self.message, actual: readBackMessage) else {
+                                let msg = NFCTransportError.readBackVerificationMismatch.localizedDescription
+                                session.invalidate(errorMessage: msg)
+                                self.onError(msg)
+                                return
+                            }
+
+                            if self.lockPermanently {
+                                tag.writeLock { lockError in
+                                    let session = sessionBox.value
+                                    if let lockError {
+                                        session.invalidate(errorMessage: lockError.localizedDescription)
+                                        self.onError(lockError.localizedDescription)
+                                    } else {
+                                        session.alertMessage = "eCash Check written, verified & permanently locked."
+                                        session.invalidate()
+                                        self.onSuccess(capacity)
+                                    }
+                                }
+                            } else {
+                                session.alertMessage = "eCash Check written & verified (\(msgSize)B / \(capacity)B)."
+                                session.invalidate()
+                                self.onSuccess(capacity)
+                            }
                         }
                     }
                 @unknown default:
@@ -641,6 +662,21 @@ private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate
                 }
             }
         }
+    }
+
+    private static func messagesMatchByteForByte(
+        expected: NFCNDEFMessage,
+        actual: NFCNDEFMessage
+    ) -> Bool {
+        guard expected.records.count == actual.records.count else { return false }
+        for (lhs, rhs) in zip(expected.records, actual.records) {
+            if lhs.typeNameFormat != rhs.typeNameFormat ||
+                lhs.type != rhs.type ||
+                lhs.payload != rhs.payload {
+                return false
+            }
+        }
+        return true
     }
 }
 
@@ -812,3 +848,105 @@ private final class NTAG215LockCoordinator: NSObject, NFCTagReaderSessionDelegat
     }
 }
 #endif
+
+// MARK: - CoreNFC Adapter Conforming to Hardware-Agnostic `NFCNDEFTransport`
+
+/// Production CoreNFC implementation of `NFCNDEFTransport` delegating to
+/// `NFCNDEFScannerController.shared` (including mandatory post-write `tag.readNDEF`
+/// byte-for-byte verification).
+final class CoreNFCTransport: NFCNDEFTransport, @unchecked Sendable {
+    let transportName = "Apple CoreNFC"
+
+    var isAvailable: Bool {
+        get async {
+            await MainActor.run { NFCNDEFScannerController.shared.isReadingAvailable }
+        }
+    }
+
+    func queryTagStatus() async throws -> NFCTagStatus {
+        guard await isAvailable else { throw NFCTransportError.unavailable }
+        return .readWrite(capacityBytes: NFCTagChipType.ntag215.userMemoryBytes)
+    }
+
+    func readRecords() async throws -> [NDEFRecordDescriptor] {
+        guard await isAvailable else { throw NFCTransportError.unavailable }
+        return try await withCheckedThrowingContinuation { continuation in
+            Task { @MainActor in
+                NFCNDEFScannerController.shared.scanMoneyOrderTag(
+                    onDecoded: { content in
+                        var records: [NDEFRecordDescriptor] = []
+                        for uri in content.uriStrings {
+                            records.append(.uri(uri))
+                        }
+                        if let mime = content.mimeType, let payload = content.mimePayload {
+                            records.append(.media(mimeType: mime, payload: payload))
+                        }
+                        for text in content.textStrings {
+                            records.append(.text(text))
+                        }
+                        continuation.resume(returning: records)
+                    },
+                    onError: { err in
+                        continuation.resume(throwing: NFCTransportError.invalidEnvelopePayload)
+                        _ = err
+                    }
+                )
+            }
+        }
+    }
+
+    func writeAndVerifyRecords(
+        _ records: [NDEFRecordDescriptor],
+        lockMode: NTAG215HardwareLockMode,
+        unlockPassword: String?
+    ) async throws -> NFCWriteVerificationResult {
+        guard await isAvailable else { throw NFCTransportError.unavailable }
+        guard case .uri(let universalLink)? = records.first(where: { if case .uri = $0 { return true }; return false }),
+              case .media(let mimeType, let payload)? = records.first(where: { if case .media = $0 { return true }; return false }) else {
+            throw NFCTransportError.invalidEnvelopePayload
+        }
+
+        let totalBytes = NDEFRecordDescriptor.totalEncodedMessageBytes(for: records)
+        let envelope = CashuMoneyOrderEnvelope(
+            checkId: UUID(),
+            universalLinkURL: universalLink,
+            record2MimeType: mimeType,
+            record2Data: payload,
+            lockMetadata: nil,
+            strategy: totalBytes <= NFCTagChipType.ntag215.safeNDEFPayloadCeilingBytes
+                ? .inlineNTAG215(estimatedBytes: totalBytes, freeBytes: max(0, 504 - totalBytes))
+                : .encryptedRelayOverflow(estimatedInlineBytes: totalBytes, pointerRecordBytes: 56),
+            isTestnetSandboxDemo: false
+        )
+
+        return try await withCheckedThrowingContinuation { continuation in
+            Task { @MainActor in
+                NFCNDEFScannerController.shared.writeMoneyOrderToNTAG215(
+                    envelope: envelope,
+                    hardwareLock: lockMode,
+                    writePasswordToUnlockFirst: unlockPassword,
+                    onSuccess: { _ in
+                        continuation.resume(returning: NFCWriteVerificationResult(
+                            chipType: .ntag215,
+                            writtenBytes: totalBytes,
+                            capacityBytes: NFCTagChipType.ntag215.userMemoryBytes,
+                            readBackVerified: true,
+                            lockModeApplied: lockMode
+                        ))
+                    },
+                    onError: { err in
+                        if err.localizedCaseInsensitiveContains("read-back") {
+                            continuation.resume(throwing: NFCTransportError.readBackVerificationMismatch)
+                        } else if err.localizedCaseInsensitiveContains("capacity") {
+                            continuation.resume(throwing: NFCTransportError.insufficientCapacity(requiredBytes: totalBytes, capacityBytes: 504))
+                        } else if err.localizedCaseInsensitiveContains("read-only") {
+                            continuation.resume(throwing: NFCTransportError.readOnlyTag)
+                        } else {
+                            continuation.resume(throwing: NFCTransportError.writeInterruptedMidTransfer)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}

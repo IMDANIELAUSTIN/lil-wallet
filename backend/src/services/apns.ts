@@ -137,3 +137,73 @@ export async function dispatchApnsConfirmation(
 
   return { sent, pruned };
 }
+
+export interface BlindWakeDispatchResult {
+  sent: boolean;
+  invalidToken: boolean;
+  status: number;
+}
+
+/**
+ * Dispatches a zero-knowledge blind encrypted-DM wake alert via APNs.
+ *
+ * Uses the exact OrchardMesh 2.0 wire contract (`orchard_wake_kind: "dm"`,
+ * `wake_id: requestId`, `apns-collapse-id`, generic alert body) so both
+ * `Salt` and `Orchard` iOS clients handle wakes identically without storing
+ * any message content or user identity on the Worker.
+ */
+export async function dispatchBlindWakeNotification(
+  env: Env,
+  params: {
+    apnsToken: string;
+    bundleId: string;
+    environment: "sandbox" | "production";
+    appNamespace: "salt" | "orchard";
+    requestId: string;
+  }
+): Promise<BlindWakeDispatchResult> {
+  const jwt = await generateApnsJwt(env);
+  if (!jwt) {
+    return { sent: false, invalidToken: false, status: 503 };
+  }
+
+  const host =
+    params.environment === "production"
+      ? "api.push.apple.com"
+      : "api.sandbox.push.apple.com";
+
+  const payload = {
+    aps: {
+      alert: {
+        title: params.appNamespace === "orchard" ? "Orchard" : "Salt",
+        body: "You have a new encrypted message."
+      },
+      sound: "default",
+      "mutable-content": 1,
+      "content-available": 1
+    },
+    orchard_wake_kind: "dm",
+    wake_id: params.requestId,
+    app_namespace: params.appNamespace
+  };
+
+  const res = await fetch(`https://${host}/3/device/${params.apnsToken}`, {
+    method: "POST",
+    headers: {
+      authorization: `bearer ${jwt}`,
+      "apns-topic": params.bundleId || env.IOS_BUNDLE_ID,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "apns-collapse-id": `${params.appNamespace}-dm-wake`,
+      "content-type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (res.ok) {
+    return { sent: true, invalidToken: false, status: res.status };
+  }
+
+  const invalidToken = res.status === 410 || res.status === 400;
+  return { sent: false, invalidToken, status: res.status };
+}

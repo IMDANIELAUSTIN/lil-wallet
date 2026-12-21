@@ -4,7 +4,10 @@ import type { Env } from "./env";
 import { UserStatusDurableObject } from "./durable/UserStatusDurableObject";
 import { isValidUUID, sha256Hex, withIdempotency } from "./security/idempotency";
 import { requireAttestedDevice, verifyWebhookHmacSha256 } from "./security/attestation";
-import { dispatchApnsConfirmation } from "./services/apns";
+import {
+  dispatchApnsConfirmation,
+  dispatchBlindWakeNotification
+} from "./services/apns";
 import {
   executeCircleStablecoinOperation,
   fetchUnifiedStablecoinBalance
@@ -923,6 +926,260 @@ app.post("/v1/medals/mint", async (c) => {
   );
 
   return c.json(outcome.body, outcome.httpStatus as 200);
+});
+
+// MARK: - Zero-Knowledge Blind DM Wake APNs Routes (Salt + Orchard Shared Contract)
+
+const WAKE_HEX_64_RE = /^[0-9a-f]{64}$/i;
+const WAKE_APNS_TOKEN_RE = /^[0-9a-f]{64,200}$/i;
+const WAKE_MAX_BODY_BYTES = 2048;
+const WAKE_REGISTRATION_TTL_SECONDS = 30 * 24 * 3600;
+const WAKE_HANDLE_COOLDOWN_SECONDS = 15;
+const WAKE_IP_WINDOW_SECONDS = 60;
+const WAKE_IP_MAX_REQUESTS = 30;
+
+async function timingSafeHexEqual(aHex: string, bHex: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const aDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(aHex)));
+  const bDigest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(bHex)));
+  if (aDigest.length !== bDigest.length) return false;
+  let diff = 0;
+  for (let i = 0; i < aDigest.length; i++) {
+    diff |= aDigest[i] ^ bDigest[i];
+  }
+  return diff === 0;
+}
+
+async function readBoundedWakeJson(
+  req: Request,
+  maxBytes: number
+): Promise<{ ok: true; body: Record<string, unknown> } | { ok: false; status: 400 | 413; error: string }> {
+  const contentLengthHeader = Number(req.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLengthHeader) && contentLengthHeader > maxBytes) {
+    return { ok: false, status: 413, error: "payload_too_large" };
+  }
+
+  const rawText = await req.text();
+  if (new TextEncoder().encode(rawText).byteLength > maxBytes) {
+    return { ok: false, status: 413, error: "payload_too_large" };
+  }
+
+  const parsed = safeParseJson(rawText);
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, status: 400, error: "invalid_json" };
+  }
+  return { ok: true, body: parsed as Record<string, unknown> };
+}
+
+app.post("/v1/register", async (c) => {
+  const read = await readBoundedWakeJson(c.req.raw, WAKE_MAX_BODY_BYTES);
+  if (!read.ok) {
+    return c.json({ ok: false, error: read.error }, read.status);
+  }
+
+  const body = read.body;
+  const wakeId = typeof body.wake_id === "string" ? body.wake_id.toLowerCase() : "";
+  const apnsToken = typeof body.apns_token === "string" ? body.apns_token.toLowerCase() : "";
+  const authSecret = typeof body.auth_secret === "string" ? body.auth_secret : "";
+  const rawNamespace = body.app_namespace === undefined ? "salt" : body.app_namespace;
+  const rawEnv =
+    body.environment === undefined
+      ? c.env.APNS_ENVIRONMENT === "production"
+        ? "production"
+        : "sandbox"
+      : body.environment;
+
+  if (
+    !WAKE_HEX_64_RE.test(wakeId) ||
+    !WAKE_APNS_TOKEN_RE.test(apnsToken) ||
+    !WAKE_HEX_64_RE.test(authSecret) ||
+    (rawNamespace !== "salt" && rawNamespace !== "orchard") ||
+    (rawEnv !== "sandbox" && rawEnv !== "production")
+  ) {
+    return c.json({ ok: false, error: "invalid_parameters" }, 400);
+  }
+
+  const appNamespace = rawNamespace;
+  const environment = rawEnv;
+  const bundleId =
+    appNamespace === "orchard"
+      ? c.env.ORCHARD_IOS_BUNDLE_ID || "com.astndsgn.orchard"
+      : c.env.IOS_BUNDLE_ID;
+
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + WAKE_REGISTRATION_TTL_SECONDS;
+  const wakeIdHash = await sha256Hex(wakeId);
+  const incomingSecretDigest = await sha256Hex(authSecret);
+
+  const existing = await c.env.SALT_DB.prepare(
+    `SELECT secret_digest_hex, expires_at, revoked_at
+     FROM wake_handles
+     WHERE wake_id_hash = ?`
+  )
+    .bind(wakeIdHash)
+    .first<{ secret_digest_hex: string; expires_at: number; revoked_at: number | null }>();
+
+  if (existing && existing.revoked_at === null && existing.expires_at > now) {
+    const authorized = await timingSafeHexEqual(existing.secret_digest_hex, incomingSecretDigest);
+    if (!authorized) {
+      return c.json({ ok: false, error: "unauthorized" }, 403);
+    }
+  }
+
+  await c.env.SALT_DB.prepare(
+    `INSERT INTO wake_handles
+     (wake_id_hash, secret_digest_hex, app_namespace, bundle_id, apns_token, environment, created_at, updated_at, expires_at, revoked_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+     ON CONFLICT(wake_id_hash) DO UPDATE SET
+       secret_digest_hex = excluded.secret_digest_hex,
+       app_namespace = excluded.app_namespace,
+       bundle_id = excluded.bundle_id,
+       apns_token = excluded.apns_token,
+       environment = excluded.environment,
+       updated_at = excluded.updated_at,
+       expires_at = excluded.expires_at,
+       revoked_at = NULL`
+  )
+    .bind(
+      wakeIdHash,
+      incomingSecretDigest,
+      appNamespace,
+      bundleId,
+      apnsToken,
+      environment,
+      now,
+      now,
+      expiresAt
+    )
+    .run();
+
+  return c.json({ ok: true, app_namespace: appNamespace }, 200);
+});
+
+app.post("/v1/revoke", async (c) => {
+  const read = await readBoundedWakeJson(c.req.raw, WAKE_MAX_BODY_BYTES);
+  if (!read.ok) {
+    return c.json({ ok: false, error: read.error }, read.status);
+  }
+
+  const body = read.body;
+  const wakeId = typeof body.wake_id === "string" ? body.wake_id.toLowerCase() : "";
+  const authSecret = typeof body.auth_secret === "string" ? body.auth_secret : "";
+
+  if (!WAKE_HEX_64_RE.test(wakeId) || !WAKE_HEX_64_RE.test(authSecret)) {
+    return c.json({ ok: false, error: "invalid_parameters" }, 400);
+  }
+
+  const wakeIdHash = await sha256Hex(wakeId);
+  const existing = await c.env.SALT_DB.prepare(
+    `SELECT secret_digest_hex FROM wake_handles WHERE wake_id_hash = ?`
+  )
+    .bind(wakeIdHash)
+    .first<{ secret_digest_hex: string }>();
+
+  if (!existing) {
+    return c.json({ ok: true }, 200);
+  }
+
+  const incomingSecretDigest = await sha256Hex(authSecret);
+  const authorized = await timingSafeHexEqual(existing.secret_digest_hex, incomingSecretDigest);
+  if (!authorized) {
+    return c.json({ ok: false, error: "unauthorized" }, 403);
+  }
+
+  await c.env.SALT_DB.prepare("DELETE FROM wake_handles WHERE wake_id_hash = ?")
+    .bind(wakeIdHash)
+    .run();
+  await c.env.MARKETS_KV?.delete(`wake_rl:${wakeIdHash}`);
+
+  return c.json({ ok: true }, 200);
+});
+
+app.post("/v1/wake", async (c) => {
+  const read = await readBoundedWakeJson(c.req.raw, WAKE_MAX_BODY_BYTES);
+  if (!read.ok) {
+    return c.json({ ok: false, error: read.error }, read.status);
+  }
+
+  const body = read.body;
+  const wakeId = typeof body.wake_id === "string" ? body.wake_id.toLowerCase() : "";
+  const requestId =
+    typeof body.request_id === "string" && body.request_id.length > 0
+      ? body.request_id.slice(0, 64)
+      : crypto.randomUUID();
+
+  if (!WAKE_HEX_64_RE.test(wakeId)) {
+    return c.json({ ok: false, error: "invalid_wake_id" }, 400);
+  }
+
+  // Per-IP sliding window abuse protection
+  const clientIp =
+    c.req.header("cf-connecting-ip") ??
+    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown";
+  if (c.env.MARKETS_KV) {
+    const ipHash = await sha256Hex(clientIp);
+    const ipKey = `wake_ip:${ipHash}`;
+    const currentCount = Number((await c.env.MARKETS_KV.get(ipKey)) ?? "0");
+    if (currentCount >= WAKE_IP_MAX_REQUESTS) {
+      return c.json({ ok: false, error: "rate_limited" }, 429);
+    }
+    await c.env.MARKETS_KV.put(ipKey, String(currentCount + 1), {
+      expirationTtl: WAKE_IP_WINDOW_SECONDS
+    });
+  }
+
+  const wakeIdHash = await sha256Hex(wakeId);
+  const cooldownKey = `wake_rl:${wakeIdHash}`;
+
+  // Per-handle 15s cooldown — returns uniform 202 to prevent wake_id enumeration
+  if (c.env.MARKETS_KV) {
+    const throttled = await c.env.MARKETS_KV.get(cooldownKey);
+    if (throttled !== null) {
+      return c.json({ ok: true }, 202);
+    }
+  }
+
+  const now = Math.floor(Date.now() / 1000);
+  const record = await c.env.SALT_DB.prepare(
+    `SELECT app_namespace, bundle_id, apns_token, environment
+     FROM wake_handles
+     WHERE wake_id_hash = ? AND revoked_at IS NULL AND expires_at > ?`
+  )
+    .bind(wakeIdHash, now)
+    .first<{
+      app_namespace: "salt" | "orchard";
+      bundle_id: string;
+      apns_token: string;
+      environment: "sandbox" | "production";
+    }>();
+
+  // Non-enumerating uniform 202 response for unknown or revoked handles
+  if (!record) {
+    return c.json({ ok: true }, 202);
+  }
+
+  if (c.env.MARKETS_KV) {
+    await c.env.MARKETS_KV.put(cooldownKey, "1", {
+      expirationTtl: WAKE_HANDLE_COOLDOWN_SECONDS
+    });
+  }
+
+  const apnsResult = await dispatchBlindWakeNotification(c.env, {
+    apnsToken: record.apns_token,
+    bundleId: record.bundle_id,
+    environment: record.environment,
+    appNamespace: record.app_namespace,
+    requestId
+  });
+
+  if (apnsResult.invalidToken) {
+    await c.env.SALT_DB.prepare("DELETE FROM wake_handles WHERE wake_id_hash = ?")
+      .bind(wakeIdHash)
+      .run();
+  }
+
+  return c.json({ ok: true }, 202);
 });
 
 export default app;

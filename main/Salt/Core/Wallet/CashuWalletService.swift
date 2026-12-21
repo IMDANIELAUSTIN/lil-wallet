@@ -11,11 +11,8 @@
 import Foundation
 import CryptoKit
 import Observation
-#if canImport(Cdk)
+#if SALT_ENABLE_CDK && canImport(Cdk)
 import Cdk
-#endif
-#if canImport(web3swift)
-import Web3Core
 #endif
 
 // MARK: - Canonical V4 (`cashuB`) Models
@@ -731,6 +728,30 @@ struct CashuMoneyOrderEnvelope: Equatable, Sendable {
     let lockMetadata: NUT11CheckMetadata?
     let strategy: MoneyOrderStorageStrategy
     let isTestnetSandboxDemo: Bool
+    let cdkOperationId: String?
+    let encodedTokenString: String?
+
+    init(
+        checkId: UUID,
+        universalLinkURL: String,
+        record2MimeType: String,
+        record2Data: Data,
+        lockMetadata: NUT11CheckMetadata?,
+        strategy: MoneyOrderStorageStrategy,
+        isTestnetSandboxDemo: Bool,
+        cdkOperationId: String? = nil,
+        encodedTokenString: String? = nil
+    ) {
+        self.checkId = checkId
+        self.universalLinkURL = universalLinkURL
+        self.record2MimeType = record2MimeType
+        self.record2Data = record2Data
+        self.lockMetadata = lockMetadata
+        self.strategy = strategy
+        self.isTestnetSandboxDemo = isTestnetSandboxDemo
+        self.cdkOperationId = cdkOperationId
+        self.encodedTokenString = encodedTokenString
+    }
 }
 
 enum CashuMoneyOrderCodec {
@@ -803,22 +824,40 @@ enum CashuMoneyOrderCodec {
 
 // MARK: - Cashu Wallet State & Backend Check Relay
 
-enum CashuWalletError: LocalizedError, Sendable {
+enum CashuWalletError: LocalizedError, Equatable, Sendable {
     case insufficientSpendableProofs(availableSats: UInt64, requestedSats: UInt64)
     case cdkNotLinkedForLiveMintSwap
     case checkLockedToDifferentContact(expectedPubkeyPrefix: String)
     case invalidTokenOrMint
+    case mintDoesNotSupportSpendingConditions(mintURL: String)
+    case timelockMissingRefundKey
+    case mintExposureCapExceeded(currentSats: UInt64, incomingSats: UInt64, capSats: UInt64)
+    case receiptNotFound
+    case proofsAlreadySpent
+    case cdkOperationFailed(String)
 
     var errorDescription: String? {
         switch self {
         case .insufficientSpendableProofs(let available, let requested):
             return "Need \(requested) sats of spendable eCash proofs (currently hold \(available) sats)."
         case .cdkNotLinkedForLiveMintSwap:
-            return "Add `cashubtc/cdk-swift` in Xcode Package Dependencies for live BDHKE mint swaps, or use Testnet NTAG215 Hardware Check mode to test blank cards."
+            return "Add `cashubtc/cdk-swift` (`Cdk >= 0.18.8`) and define `SALT_ENABLE_CDK` for live BDHKE mint swaps, or use Local Mock / Testnet Hardware Check mode."
         case .checkLockedToDifferentContact(let prefix):
             return "This eCash Check is P2PK-locked to key \(prefix)… and does not belong to your Salt receiving key."
         case .invalidTokenOrMint:
             return "Invalid Cashu token or unreachable mint."
+        case .mintDoesNotSupportSpendingConditions(let mintURL):
+            return "Mint \(mintURL) does not advertise NUT-10 & NUT-11 P2PK spending conditions. Salt refuses to issue recipient-locked checks on incompatible mints."
+        case .timelockMissingRefundKey:
+            return "Timelocked eCash checks require a verified sender refund public key so expiry cannot degrade the check into an unrestricted bearer token."
+        case .mintExposureCapExceeded(let current, let incoming, let cap):
+            return "Accepting +\(incoming) sats would raise this mint's custodial balance to \(current + incoming) sats, exceeding your \(cap)-sat exposure cap."
+        case .receiptNotFound:
+            return "Pending offline eCash receipt could not be found."
+        case .proofsAlreadySpent:
+            return "These eCash proofs have already been spent at the issuing mint (possible copied card / double-spend)."
+        case .cdkOperationFailed(let detail):
+            return "Cashu CDK operation failed: \(detail)"
         }
     }
 }
@@ -851,29 +890,74 @@ struct RemoteEncryptedCheckRecord: Decodable, Equatable, Sendable {
 
 @MainActor
 @Observable
-final class CashuWalletService {
+final class CashuWalletService: ECashEngineProtocol {
     static let shared = CashuWalletService()
 
     private static let proofFileName = "salt_cashu_proofs.sealed.bin"
     private static let identityFileName = "salt_cashu_p2pk.sealed.bin"
+    private static let mnemonicFileName = "salt_cashu_mnemonic.sealed.bin"
+    private static let receiptsFileName = "salt_cashu_pending_receipts.sealed.bin"
+    private static let policiesFileName = "salt_cashu_mint_policies.sealed.bin"
+    private static let spentSecretsFileName = "salt_cashu_mock_spent.sealed.bin"
+    private static let selectedEnvDefaultsKey = "salt.cashu.activeEnvironment.v1"
+
     private static let vaultContext = Data("salt.cashu.vault.v1".utf8)
     private static let identityContext = Data("salt.cashu.p2pk.v1".utf8)
+    private static let mnemonicContext = Data("salt.cashu.mnemonic.v1".utf8)
+    private static let receiptsContext = Data("salt.cashu.receipts.v1".utf8)
+    private static let policiesContext = Data("salt.cashu.policies.v1".utf8)
+    private static let mockSpentContext = Data("salt.cashu.mockspent.v1".utf8)
 
-    var activeMintURL: String = "https://testnut.cashu.space"
+    let custodyModel: ECashCustodyModel = .custodialSingleMint
+
+    private(set) var activeEnvironment: CashuMintEnvironment
+    var activeMintURL: String
     private(set) var storedProofs: [CashuMintProof] = []
+    private(set) var cdkSettledBalanceSats: UInt64?
+    private(set) var pendingOfflineReceipts: [PendingOfflineCashuReceipt] = []
+    private(set) var mintPolicies: [String: CashuMintPolicy] = [:]
     private(set) var ownReceivingPubkeyHex: String?
     private(set) var statusMessage: String?
 
+    private var mockSpentSecrets: Set<String> = []
+    private let customStorageRoot: URL?
+    private let persistSelectionToDefaults: Bool
+    private var inFlightLoadTask: Task<Void, Never>?
+
+    #if SALT_ENABLE_CDK && canImport(Cdk)
+    private var cdkWalletCache: [String: Cdk.Wallet] = [:]
+    #endif
+
     var isCdkLinked: Bool {
-        #if canImport(Cdk)
+        #if SALT_ENABLE_CDK && canImport(Cdk)
         return true
         #else
         return false
         #endif
     }
 
+    var custodyRiskDisclosure: String {
+        Self.mintCustodialRiskDisclosure
+    }
+
+    /// Settled, spendable balance ONLY. Never includes `.received`, `.verifiedOffline`,
+    /// or `.awaitingSettlement` pending offline receipts.
     var totalBalanceSats: UInt64 {
-        storedProofs.reduce(0) { $0 + $1.amount }
+        if activeEnvironment != .localMock, let cdkSettledBalanceSats {
+            return cdkSettledBalanceSats
+        }
+        return storedProofs.reduce(0) { $0 + $1.amount }
+    }
+
+    /// Total value held in offline/unsettled receipts awaiting mint swap.
+    var unsettledPendingSats: UInt64 {
+        pendingOfflineReceipts
+            .filter { !$0.status.isSettledSpendable }
+            .reduce(0) { $0 + $1.amountSats }
+    }
+
+    var activeMintPolicy: CashuMintPolicy {
+        policy(for: activeMintURL)
     }
 
     private struct SealedP2PKKey: Codable, Sendable {
@@ -881,26 +965,122 @@ final class CashuWalletService {
         let compressedPubkeyHex: String
     }
 
-    private init() {
-        Task {
-            await loadVaultState()
+    private struct SealedMnemonic: Codable, Sendable {
+        let phrase: String
+        let createdAt: Date
+    }
+
+    private convenience init() {
+        let initialEnv: CashuMintEnvironment
+        if let raw = UserDefaults.standard.string(forKey: Self.selectedEnvDefaultsKey),
+           let parsed = CashuMintEnvironment(rawValue: raw) {
+            initialEnv = parsed
+        } else {
+            initialEnv = SaltBackendConfig.networkEnvironment == .mainnet ? .production : .testnut
         }
+        self.init(storageDirectory: nil, environment: initialEnv, persistSelection: true)
+    }
+
+    /// Designated initializer supporting isolated temporary directories for automated tests.
+    internal init(
+        storageDirectory: URL?,
+        environment: CashuMintEnvironment = .localMock,
+        persistSelection: Bool = false
+    ) {
+        self.customStorageRoot = storageDirectory
+        self.activeEnvironment = environment
+        self.activeMintURL = environment.defaultMintURL
+        self.persistSelectionToDefaults = persistSelection
+
+        let defaultPolicy = CashuMintPolicy.defaultPolicy(for: environment, mintURL: environment.defaultMintURL)
+        self.mintPolicies[environment.defaultMintURL] = defaultPolicy
+
+        if persistSelection {
+            Task {
+                await loadVaultState()
+            }
+        }
+    }
+
+    // MARK: - Environment & Mint Policy Management
+
+    func switchEnvironment(to environment: CashuMintEnvironment, customMintURL: String? = nil) async {
+        activeEnvironment = environment
+        activeMintURL = customMintURL?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            ? customMintURL!.trimmingCharacters(in: .whitespacesAndNewlines)
+            : environment.defaultMintURL
+
+        if persistSelectionToDefaults {
+            UserDefaults.standard.set(environment.rawValue, forKey: Self.selectedEnvDefaultsKey)
+        }
+
+        // Reset in-memory state cleanly before loading the target environment's isolated store
+        storedProofs = []
+        cdkSettledBalanceSats = nil
+        pendingOfflineReceipts = []
+        mintPolicies = [:]
+        ownReceivingPubkeyHex = nil
+        mockSpentSecrets = []
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        cdkWalletCache.removeAll()
+        #endif
+
+        await loadVaultState()
+        statusMessage = "Switched Cashu engine to \(environment.displayName) (\(activeMintURL))."
     }
 
     func syncWithGlobalEnvironment(_ env: SaltNetworkEnvironment) {
         switch env {
         case .testnet:
-            if activeMintURL.contains("minibits") || activeMintURL.isEmpty {
-                activeMintURL = "https://testnut.cashu.space"
+            if activeEnvironment == .production {
+                Task { await switchEnvironment(to: .testnut) }
             }
         case .mainnet:
-            if activeMintURL.contains("testnut") || activeMintURL.isEmpty {
-                activeMintURL = "https://mint.minibits.cash/Bitcoin"
+            if activeEnvironment == .testnut {
+                Task { await switchEnvironment(to: .production) }
             }
         }
     }
 
+    func policy(for mintURL: String) -> CashuMintPolicy {
+        let normalized = Self.normalizeMintURL(mintURL)
+        if let existing = mintPolicies[normalized] {
+            return existing
+        }
+        return CashuMintPolicy.defaultPolicy(for: activeEnvironment, mintURL: normalized)
+    }
+
+    func setMintPolicy(_ policy: CashuMintPolicy) async {
+        let normalized = Self.normalizeMintURL(policy.mintURL)
+        mintPolicies[normalized] = policy
+        await persistPolicies()
+    }
+
+    func updateExposureCap(sats: UInt64, for mintURL: String? = nil) async {
+        let target = Self.normalizeMintURL(mintURL ?? activeMintURL)
+        var current = policy(for: target)
+        current.maxExposureSats = max(1, sats)
+        mintPolicies[target] = current
+        await persistPolicies()
+    }
+
+    // MARK: - Vault Loading & Sovereign P2PK Key Generation
+
     func loadVaultState() async {
+        if let existing = inFlightLoadTask {
+            await existing.value
+            return
+        }
+        let task = Task { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performLoadVaultState()
+        }
+        inFlightLoadTask = task
+        await task.value
+        inFlightLoadTask = nil
+    }
+
+    private func performLoadVaultState() async {
         let proofURL = storageURL(Self.proofFileName)
         if let sealed = try? Data(contentsOf: proofURL),
            let decoded = try? await HybridPQVault.shared.unsealCodable(
@@ -909,6 +1089,49 @@ final class CashuWalletService {
                context: Self.vaultContext
            ) {
             storedProofs = decoded
+        } else {
+            storedProofs = []
+        }
+
+        let receiptsURL = storageURL(Self.receiptsFileName)
+        if let sealedReceipts = try? Data(contentsOf: receiptsURL),
+           let decodedReceipts = try? await HybridPQVault.shared.unsealCodable(
+               [PendingOfflineCashuReceipt].self,
+               from: sealedReceipts,
+               context: Self.receiptsContext
+           ) {
+            pendingOfflineReceipts = decodedReceipts
+        } else {
+            pendingOfflineReceipts = []
+        }
+
+        let policiesURL = storageURL(Self.policiesFileName)
+        if let sealedPolicies = try? Data(contentsOf: policiesURL),
+           let decodedPolicies = try? await HybridPQVault.shared.unsealCodable(
+               [String: CashuMintPolicy].self,
+               from: sealedPolicies,
+               context: Self.policiesContext
+           ) {
+            mintPolicies = decodedPolicies
+        }
+        let normalizedActive = Self.normalizeMintURL(activeMintURL)
+        if mintPolicies[normalizedActive] == nil {
+            mintPolicies[normalizedActive] = CashuMintPolicy.defaultPolicy(
+                for: activeEnvironment,
+                mintURL: normalizedActive
+            )
+        }
+
+        if activeEnvironment == .localMock {
+            let spentURL = storageURL(Self.spentSecretsFileName)
+            if let sealedSpent = try? Data(contentsOf: spentURL),
+               let decodedSpent = try? await HybridPQVault.shared.unsealCodable(
+                   [String].self,
+                   from: sealedSpent,
+                   context: Self.mockSpentContext
+               ) {
+                mockSpentSecrets = Set(decodedSpent)
+            }
         }
 
         let idURL = storageURL(Self.identityFileName)
@@ -922,29 +1145,270 @@ final class CashuWalletService {
         } else {
             _ = try? await ensureSovereignReceivingKeyIfPossible()
         }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        if activeEnvironment != .localMock {
+            await refreshCdkBalanceSilently(for: activeMintURL)
+        }
+        #endif
     }
 
+    /// Generates and seals a sovereign secp256k1 P2PK receiving keypair using `Cdk`'s
+    /// native Rust secp256k1 primitives (removing the broken unlinked `web3swift` gate).
     @discardableResult
     func ensureSovereignReceivingKeyIfPossible() async throws -> String? {
-        if let ownReceivingPubkeyHex { return ownReceivingPubkeyHex }
-
-        #if canImport(web3swift)
-        guard let priv = Web3Core.SECP256K1.generatePrivateKey(),
-              let pub = Web3Core.SECP256K1.privateToPublicKey(privateKey: priv, compressed: true) else {
-            return nil
+        if let ownReceivingPubkeyHex, Self.isValidCompressedPubkeyHex(ownReceivingPubkeyHex) {
+            return ownReceivingPubkeyHex
         }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        let secretHex = Cdk.nostrGenerateSecretKey().lowercased()
+        let xOnlyPubkeyHex = try Cdk.nostrGetPubkey(nostrSecretKey: secretHex).lowercased()
+        let compressedPubkeyHex = "02" + xOnlyPubkeyHex
+
         let record = SealedP2PKKey(
-            privateKeyHex: priv.saltHexString,
-            compressedPubkeyHex: pub.saltHexString
+            privateKeyHex: secretHex,
+            compressedPubkeyHex: compressedPubkeyHex
         )
         let sealed = try await HybridPQVault.shared.sealCodable(record, context: Self.identityContext)
         try sealed.write(to: storageURL(Self.identityFileName), options: [.atomic, .completeFileProtection])
-        ownReceivingPubkeyHex = record.compressedPubkeyHex
-        return record.compressedPubkeyHex
+        ownReceivingPubkeyHex = compressedPubkeyHex
+        return compressedPubkeyHex
         #else
         return nil
         #endif
     }
+
+    private func loadOwnP2PKSecretHex() async -> String? {
+        let idURL = storageURL(Self.identityFileName)
+        guard let sealedID = try? Data(contentsOf: idURL),
+              let key = try? await HybridPQVault.shared.unsealCodable(
+                  SealedP2PKKey.self,
+                  from: sealedID,
+                  context: Self.identityContext
+              ) else {
+            return nil
+        }
+        return key.privateKeyHex
+    }
+
+    // MARK: - Live Cdk.Wallet Lifecycle & Mint Capability Discovery
+
+    #if SALT_ENABLE_CDK && canImport(Cdk)
+    private func ensureEnvironmentMnemonic() async throws -> String {
+        let url = storageURL(Self.mnemonicFileName)
+        if let sealed = try? Data(contentsOf: url),
+           let decoded = try? await HybridPQVault.shared.unsealCodable(
+               SealedMnemonic.self,
+               from: sealed,
+               context: Self.mnemonicContext
+           ),
+           !decoded.phrase.isEmpty {
+            return decoded.phrase
+        }
+        let phrase = try Cdk.generateMnemonic()
+        let sealed = try await HybridPQVault.shared.sealCodable(
+            SealedMnemonic(phrase: phrase, createdAt: Date()),
+            context: Self.mnemonicContext
+        )
+        try sealed.write(to: url, options: [.atomic, .completeFileProtection])
+        return phrase
+    }
+
+    private func cdkWallet(for mintURL: String) async throws -> Cdk.Wallet {
+        let normalized = Self.normalizeMintURL(mintURL)
+        if let cached = cdkWalletCache[normalized] {
+            return cached
+        }
+        let mnemonic = try await ensureEnvironmentMnemonic()
+        let hash = SHA256.hash(data: Data(normalized.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        let dbPath = storageURL("cdk_\(hash).sqlite").path
+        let wallet = try Cdk.Wallet(
+            mintUrl: normalized,
+            unit: .sat,
+            mnemonic: mnemonic,
+            store: .sqlite(path: dbPath),
+            config: Cdk.WalletConfig(targetProofCount: nil)
+        )
+        cdkWalletCache[normalized] = wallet
+        return wallet
+    }
+
+    private func refreshCdkBalanceSilently(for mintURL: String) async {
+        guard let wallet = try? await cdkWallet(for: mintURL) else { return }
+        if let bal = try? await wallet.totalBalance() {
+            cdkSettledBalanceSats = bal.value
+        }
+        if let proofs = try? await wallet.getProofsByStates(states: [.unspent]) {
+            storedProofs = proofs.map(Self.convertCdkProof)
+        }
+    }
+
+    private static func convertCdkProof(_ proof: Cdk.Proof) -> CashuMintProof {
+        let dleq: CashuDLEQProof? = proof.dleq.map {
+            CashuDLEQProof(eHex: $0.e, sHex: $0.s, rHex: $0.r)
+        }
+        let witnessStr: String?
+        switch proof.witness {
+        case .p2pk(let signatures):
+            witnessStr = signatures.first
+        case .htlc(let preimage, _):
+            witnessStr = preimage
+        case nil:
+            witnessStr = nil
+        }
+        return CashuMintProof(
+            amount: proof.amount.value,
+            keysetId: proof.keysetId,
+            secret: proof.secret,
+            cHex: proof.c,
+            witness: witnessStr,
+            dleq: dleq
+        )
+    }
+    #endif
+
+    /// Queries the mint's NUT-06 `/v1/info` metadata via `Cdk.Wallet.fetchMintInfo()` and
+    /// persists a `MintCapabilitySnapshot` verifying NUT-10 & NUT-11 support before locking.
+    @discardableResult
+    func verifyMintCapabilities(for mintURL: String? = nil) async throws -> MintCapabilitySnapshot {
+        let normalized = Self.normalizeMintURL(mintURL ?? activeMintURL)
+
+        if activeEnvironment == .localMock {
+            let existing = policy(for: normalized)
+            let snap = existing.capabilities ?? .simulatedFullSupport(
+                mintURL: normalized,
+                name: "Salt Local Mock Mint"
+            )
+            var updated = existing
+            updated.capabilities = snap
+            mintPolicies[normalized] = updated
+            await persistPolicies()
+            return snap
+        }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        let wallet = try await cdkWallet(for: normalized)
+        guard let info = try await wallet.fetchMintInfo() else {
+            throw CashuWalletError.invalidTokenOrMint
+        }
+        let snapshot = MintCapabilitySnapshot(
+            mintURL: normalized,
+            mintName: info.name,
+            nut07Supported: info.nuts.nut07Supported,
+            nut10Supported: info.nuts.nut10Supported,
+            nut11Supported: info.nuts.nut11Supported,
+            nut12Supported: info.nuts.nut12Supported,
+            nut14Supported: info.nuts.nut14Supported,
+            verifiedAt: Date()
+        )
+        var current = policy(for: normalized)
+        current.capabilities = snapshot
+        mintPolicies[normalized] = current
+        await persistPolicies()
+        return snapshot
+        #else
+        throw CashuWalletError.cdkNotLinkedForLiveMintSwap
+        #endif
+    }
+
+    // MARK: - $0 Testnut / Local Mock / Dev Mint Funding
+
+    /// Requests a Bolt11 mint quote (`NUT-04`) after enforcing the mint's exposure cap.
+    func requestSimulatedMintQuote(
+        amountSats: UInt64,
+        description: String? = "Salt Cashu Mint"
+    ) async throws -> (quoteId: String, bolt11Request: String) {
+        guard amountSats > 0 else {
+            throw CashuWalletError.invalidTokenOrMint
+        }
+        try enforceExposureCap(incomingSats: amountSats, mintURL: activeMintURL)
+
+        if activeEnvironment == .localMock {
+            let quoteId = "mock_quote_\(UUID().uuidString.lowercased())"
+            return (quoteId, "lnbc\(amountSats)n1mock_salt_\(quoteId.prefix(12))")
+        }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        let wallet = try await cdkWallet(for: activeMintURL)
+        let quote = try await wallet.mintQuote(
+            paymentMethod: .bolt11,
+            amount: Cdk.Amount(value: amountSats),
+            description: description,
+            extra: nil
+        )
+        statusMessage = "Created mint quote \(quote.id.prefix(10))… for \(amountSats) sats."
+        return (quote.id, quote.request)
+        #else
+        throw CashuWalletError.cdkNotLinkedForLiveMintSwap
+        #endif
+    }
+
+    /// Claims a paid mint quote (`NUT-04`) and credits newly minted proofs to settled balance.
+    @discardableResult
+    func claimMintQuote(quoteId: String) async throws -> UInt64 {
+        if activeEnvironment == .localMock {
+            return 0
+        }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        let wallet = try await cdkWallet(for: activeMintURL)
+        let proofs = try await wallet.mint(
+            quoteId: quoteId,
+            amountSplitTarget: .none,
+            spendingConditions: nil
+        )
+        let minted = proofs.reduce(UInt64(0)) { $0 + $1.amount.value }
+        await refreshCdkBalanceSilently(for: activeMintURL)
+        statusMessage = "Minted +\(minted) sats on \(activeEnvironment.displayName)."
+        return minted
+        #else
+        throw CashuWalletError.cdkNotLinkedForLiveMintSwap
+        #endif
+    }
+
+    /// Convenience `$0` funding action for `.localMock`, `.testnut` (auto-paid simulated Lightning),
+    /// and `.selfHostedDev` FakeWallet mints. Never bypasses exposure caps or runs on `.production`.
+    @discardableResult
+    func mintZeroValueTestSats(amountSats: UInt64) async throws -> UInt64 {
+        guard activeEnvironment.isZeroValueTestEnvironment else {
+            throw CashuWalletError.cdkOperationFailed("Zero-value test minting is disabled in Mainnet Custodial mode.")
+        }
+        guard amountSats > 0 else {
+            throw CashuWalletError.invalidTokenOrMint
+        }
+        try enforceExposureCap(incomingSats: amountSats, mintURL: activeMintURL)
+
+        if activeEnvironment == .localMock {
+            let denoms = NTAG215BudgetCalculator.powerOf2Denominations(for: amountSats)
+            let newProofs = denoms.map { denom -> CashuMintProof in
+                let secret = "mock_bearer_\(UUID().uuidString.lowercased())_\(denom)"
+                let cHex = "02" + SHA256.hash(data: Data(secret.utf8))
+                    .map { String(format: "%02x", $0) }
+                    .joined()
+                return CashuMintProof(
+                    amount: denom,
+                    keysetId: "009a1f293253e41e",
+                    secret: secret,
+                    cHex: cHex,
+                    witness: nil,
+                    dleq: nil
+                )
+            }
+            storedProofs.append(contentsOf: newProofs)
+            try await persistProofs()
+            statusMessage = "Minted +\(amountSats) simulated sats in Local Mock environment."
+            return amountSats
+        }
+
+        let quote = try await requestSimulatedMintQuote(
+            amountSats: amountSats,
+            description: "Salt $0 Testnut Simulation"
+        )
+        return try await claimMintQuote(quoteId: quote.quoteId)
+    }
+
+    // MARK: - 4-State Offline Import & Online Mint Settlement
 
     /// Checks whether incoming P2PK-locked token belongs to this device's receiving public key.
     func isPayableToThisDevice(lock: NUT11CheckMetadata?) -> Bool {
@@ -953,69 +1417,320 @@ final class CashuWalletService {
         return lock.recipientPubkeyHex.lowercased() == ownReceivingPubkeyHex.lowercased()
     }
 
-    /// Claims an unlocked bearer token or P2PK check verified to this device into Salt's sealed vault
-    /// (verifying Mint spent state online when reachable).
-    func claimMoneyOrderToken(
+    /// Imports an incoming token offline (`Received` → `Verified Offline`) WITHOUT crediting
+    /// spendable settled balance until online mint settlement succeeds.
+    @discardableResult
+    func importIncomingTokenOffline(
         _ token: CashuTokenV4,
-        lock: NUT11CheckMetadata?
-    ) async throws -> UInt64 {
+        lock: NUT11CheckMetadata?,
+        sourceDescription: String = "NFC / Mesh"
+    ) async throws -> PendingOfflineCashuReceipt {
         if let lock, !isPayableToThisDevice(lock: lock) {
             throw CashuWalletError.checkLockedToDifferentContact(
                 expectedPubkeyPrefix: String(lock.recipientPubkeyHex.prefix(10))
             )
         }
-
-        let newProofs = token.allProofs
-        guard !newProofs.isEmpty else {
+        guard !token.allProofs.isEmpty, token.totalAmount > 0 else {
             throw CashuWalletError.invalidTokenOrMint
         }
 
-        // Deduplicate by secret before appending
-        let existingSecrets = Set(storedProofs.map(\.secret))
-        let uniqueAdditions = newProofs.filter { !existingSecrets.contains($0.secret) }
-        storedProofs.append(contentsOf: uniqueAdditions)
-        try await persistProofs()
+        let encoded = CashuTokenV4Codec.encodeTokenString(token)
+        var dleqOK = false
 
-        let addedAmount = uniqueAdditions.reduce(0) { $0 + $1.amount }
-        statusMessage = "Claimed \(addedAmount) sats into Salt Cashu vault."
-        return addedAmount
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        if activeEnvironment != .localMock,
+           let cdkToken = try? Cdk.Token.decode(encodedToken: encoded),
+           let wallet = try? await cdkWallet(for: token.mint) {
+            if (try? await wallet.verifyTokenDleq(token: cdkToken)) != nil {
+                dleqOK = true
+            }
+        }
+        #endif
+
+        // In local mock mode, treat well-formed proofs with valid P2PK lock match as offline-verified
+        let initialStatus: CashuSettlementStatus
+        if dleqOK || (lock != nil && isPayableToThisDevice(lock: lock)) {
+            initialStatus = .verifiedOffline
+        } else {
+            initialStatus = .received
+        }
+
+        let now = Date()
+        let receipt = PendingOfflineCashuReceipt(
+            id: UUID(),
+            receivedAt: now,
+            updatedAt: now,
+            mintURL: Self.normalizeMintURL(token.mint),
+            environment: activeEnvironment,
+            amountSats: token.totalAmount,
+            encodedToken: encoded,
+            isRecipientLocked: lock != nil,
+            recipientPubkeyHex: lock?.recipientPubkeyHex,
+            status: initialStatus,
+            dleqVerifiedOffline: dleqOK,
+            sourceDescription: sourceDescription
+        )
+
+        pendingOfflineReceipts.insert(receipt, at: 0)
+        await persistReceipts()
+        statusMessage = "Imported \(receipt.amountSats) sats (\(initialStatus.displayLabel)). Awaiting online mint settlement."
+        return receipt
     }
 
+    /// Settles a pending offline receipt with the issuing mint (`Awaiting Settlement` → `Settled`),
+    /// enforcing exposure limits, P2PK signing, and double-spend detection before crediting spendable funds.
+    @discardableResult
+    func settlePendingReceipt(id: UUID) async throws -> UInt64 {
+        guard let idx = pendingOfflineReceipts.firstIndex(where: { $0.id == id }) else {
+            throw CashuWalletError.receiptNotFound
+        }
+        let receipt = pendingOfflineReceipts[idx]
+        if receipt.status == .settled {
+            return 0
+        }
+
+        let decodedToken = try CashuTokenV4Codec.decodeTokenString(receipt.encodedToken)
+        let lock = decodedToken.allProofs.compactMap { CashuNUT11Helper.parseP2PKSecret($0.secret) }.first
+        if let lock, !isPayableToThisDevice(lock: lock) {
+            pendingOfflineReceipts[idx].status = .failed(reason: "Locked to another recipient key.")
+            pendingOfflineReceipts[idx].updatedAt = Date()
+            await persistReceipts()
+            throw CashuWalletError.checkLockedToDifferentContact(
+                expectedPubkeyPrefix: String(lock.recipientPubkeyHex.prefix(10))
+            )
+        }
+
+        do {
+            try enforceExposureCap(incomingSats: decodedToken.totalAmount, mintURL: receipt.mintURL)
+        } catch {
+            pendingOfflineReceipts[idx].status = .failed(reason: error.localizedDescription)
+            pendingOfflineReceipts[idx].updatedAt = Date()
+            await persistReceipts()
+            throw error
+        }
+
+        pendingOfflineReceipts[idx].status = .awaitingSettlement
+        pendingOfflineReceipts[idx].updatedAt = Date()
+        await persistReceipts()
+
+        if activeEnvironment == .localMock {
+            // Detect copied-card / concurrent double-spend deterministically in Local Mock mode
+            let incomingSecrets = Set(decodedToken.allProofs.map(\.secret))
+            if !mockSpentSecrets.isDisjoint(with: incomingSecrets) {
+                pendingOfflineReceipts[idx].status = .failed(reason: CashuWalletError.proofsAlreadySpent.localizedDescription)
+                pendingOfflineReceipts[idx].updatedAt = Date()
+                await persistReceipts()
+                throw CashuWalletError.proofsAlreadySpent
+            }
+
+            // Mark original proofs consumed at mock mint and issue fresh unspent proofs
+            mockSpentSecrets.formUnion(incomingSecrets)
+            await persistMockSpentSecrets()
+
+            let freshProofs = decodedToken.allProofs.map { oldProof -> CashuMintProof in
+                let freshSecret = "mock_settled_\(UUID().uuidString.lowercased())_\(oldProof.amount)"
+                let freshC = "02" + SHA256.hash(data: Data(freshSecret.utf8))
+                    .map { String(format: "%02x", $0) }
+                    .joined()
+                return CashuMintProof(
+                    amount: oldProof.amount,
+                    keysetId: oldProof.keysetId,
+                    secret: freshSecret,
+                    cHex: freshC,
+                    witness: nil,
+                    dleq: oldProof.dleq
+                )
+            }
+            storedProofs.append(contentsOf: freshProofs)
+            try await persistProofs()
+
+            pendingOfflineReceipts[idx].status = .settled
+            pendingOfflineReceipts[idx].updatedAt = Date()
+            await persistReceipts()
+
+            let settledAmount = freshProofs.reduce(0) { $0 + $1.amount }
+            statusMessage = "Settled +\(settledAmount) sats into Salt Cashu vault."
+            return settledAmount
+        }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        do {
+            let wallet = try await cdkWallet(for: receipt.mintURL)
+            let cdkToken = try Cdk.Token.decode(encodedToken: receipt.encodedToken)
+            var signingKeys: [Cdk.SecretKey] = []
+            if var secretHex = await loadOwnP2PKSecretHex() {
+                signingKeys.append(Cdk.SecretKey(hex: secretHex))
+                var secretBytes = Data(secretHex.utf8)
+                SaltSecretHygiene.zeroize(&secretBytes)
+                secretHex = ""
+            }
+            let receiveOpts = Cdk.ReceiveOptions(
+                amountSplitTarget: .none,
+                p2pkSigningKeys: signingKeys,
+                preimages: [],
+                metadata: [:]
+            )
+            let receivedAmount = try await wallet.receive(token: cdkToken, options: receiveOpts)
+            await refreshCdkBalanceSilently(for: receipt.mintURL)
+
+            pendingOfflineReceipts[idx].status = .settled
+            pendingOfflineReceipts[idx].updatedAt = Date()
+            await persistReceipts()
+
+            statusMessage = "Settled +\(receivedAmount.value) sats at \(receipt.mintURL)."
+            return receivedAmount.value
+        } catch {
+            pendingOfflineReceipts[idx].status = .failed(reason: error.localizedDescription)
+            pendingOfflineReceipts[idx].updatedAt = Date()
+            await persistReceipts()
+            throw CashuWalletError.cdkOperationFailed(error.localizedDescription)
+        }
+        #else
+        throw CashuWalletError.cdkNotLinkedForLiveMintSwap
+        #endif
+    }
+
+    /// Claims an unlocked bearer token or P2PK check end-to-end (offline verification → online mint settlement).
+    func claimMoneyOrderToken(
+        _ token: CashuTokenV4,
+        lock: NUT11CheckMetadata?
+    ) async throws -> UInt64 {
+        let receipt = try await importIncomingTokenOffline(token, lock: lock, sourceDescription: "Direct Claim")
+        return try await settlePendingReceipt(id: receipt.id)
+    }
+
+    // MARK: - Recipient-Locked eCash Check Preparation (NUT-10/11 + Timelock Safety)
+
     /// Packages an eCash Check locked via NUT-10/11 P2PK to a verified `TrustedContact`.
-    /// Automatically chooses 2-Record Inline NTAG215 (`<= 492B`) vs Encrypted Overflow (`/v1/checks`).
+    /// Enforces:
+    /// 1. Mint NUT-10 + NUT-11 capability support (refuses incompatible mints).
+    /// 2. Mandatory sender refund key whenever `locktimeHours != nil` (expiry never degrades to bearer).
+    /// 3. Automatic 2-Record Inline NTAG215 (`<= 492B`) vs Encrypted Overflow (`/v1/checks`).
     func prepareLockedECashCheck(
         contact: TrustedContact,
         amountSats: UInt64,
         memo: String?,
         locktimeHours: Int?,
-        allowTestnetHardwareDemo: Bool
+        allowTestnetHardwareDemo: Bool,
+        requireExplicitRefundKey: Bool = true,
+        refundPubkeyOverride: String? = nil
     ) async throws -> CashuMoneyOrderEnvelope {
-        let mintURL = contact.preferredMintURL ?? activeMintURL
+        let mintURL = Self.normalizeMintURL(contact.preferredMintURL ?? activeMintURL)
         let denominations = NTAG215BudgetCalculator.powerOf2Denominations(for: amountSats)
         let locktimeUnix: UInt64? = locktimeHours.map {
             UInt64(Date().timeIntervalSince1970) + UInt64(max(1, $0) * 3600)
         }
 
-        let selectedProofs: [CashuMintProof]
-        let isDemo: Bool
+        // 1. Enforce NUT-11 timelock safety invariant: expiry MUST include a verified sender refund key.
+        var refundPubkey: String?
+        if let refundPubkeyOverride {
+            refundPubkey = refundPubkeyOverride
+        } else {
+            refundPubkey = ownReceivingPubkeyHex
+            if refundPubkey == nil {
+                refundPubkey = try? await ensureSovereignReceivingKeyIfPossible()
+            }
+        }
+        if locktimeUnix != nil && requireExplicitRefundKey {
+            guard let validRefund = refundPubkey, Self.isValidCompressedPubkeyHex(validRefund) else {
+                throw CashuWalletError.timelockMissingRefundKey
+            }
+            refundPubkey = validRefund
+        }
 
-        if totalBalanceSats >= amountSats, isCdkLinked {
-            // Production path when CDK is linked & wallet holds proofs: select & lock exact proofs
-            selectedProofs = try selectAndWrapProofsLocally(
+        // 2. Enforce NUT-10 & NUT-11 mint capability support before locking proofs.
+        let cachedPolicy = policy(for: mintURL)
+        let capabilities: MintCapabilitySnapshot?
+        if let existingCaps = cachedPolicy.capabilities {
+            capabilities = existingCaps
+        } else if activeEnvironment != .localMock && !allowTestnetHardwareDemo {
+            capabilities = try await verifyMintCapabilities(for: mintURL)
+        } else {
+            capabilities = nil
+        }
+
+        if let capabilities, !capabilities.supportsRecipientLockedChecks {
+            throw CashuWalletError.mintDoesNotSupportSpendingConditions(mintURL: mintURL)
+        }
+
+        let cleanMemo: String? = {
+            let trimmed = memo?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed?.isEmpty == false ? trimmed : nil
+        }()
+
+        let token: CashuTokenV4
+        let isDemo: Bool
+        var cdkOpID: String?
+
+        if activeEnvironment == .localMock && totalBalanceSats >= amountSats {
+            let lockedProofs = try await swapLockedProofsInLocalMock(
+                amountSats: amountSats,
                 denominations: denominations,
                 recipientPubkeyHex: contact.pubkeyHex,
-                locktimeUnix: locktimeUnix
+                locktimeUnix: locktimeUnix,
+                refundPubkeyHex: refundPubkey
+            )
+            token = CashuTokenV4(
+                mint: mintURL,
+                unit: "sat",
+                memo: cleanMemo,
+                groups: [CashuKeysetProofGroup(keysetId: lockedProofs.first?.keysetId ?? "009a1f293253e41e", proofs: lockedProofs)]
             )
             isDemo = false
-        } else if allowTestnetHardwareDemo && SaltBackendConfig.networkEnvironment == .testnet {
-            // Testnet blank NTAG215 hardware validation structure (no mint liability)
-            selectedProofs = denominations.map { denom in
+        } else if activeEnvironment != .localMock && totalBalanceSats >= amountSats && isCdkLinked {
+            #if SALT_ENABLE_CDK && canImport(Cdk)
+            let wallet = try await cdkWallet(for: mintURL)
+            let refundKeys = (locktimeUnix != nil && refundPubkey != nil) ? [refundPubkey!.lowercased()] : []
+            let conditions = Cdk.Conditions(
+                locktime: locktimeUnix,
+                pubkeys: [],
+                refundKeys: refundKeys,
+                numSigs: 1,
+                sigFlag: 0,
+                numSigsRefund: locktimeUnix != nil ? 1 : nil
+            )
+            let spending = Cdk.SpendingConditions.p2pk(
+                pubkey: contact.pubkeyHex.lowercased(),
+                conditions: conditions
+            )
+            var ownSecretKeys: [Cdk.SecretKey] = []
+            if let ownHex = await loadOwnP2PKSecretHex() {
+                ownSecretKeys.append(Cdk.SecretKey(hex: ownHex))
+            }
+            let sendMemo = cleanMemo.map { Cdk.SendMemo(memo: $0, includeMemo: true) }
+            let sendOptions = Cdk.SendOptions(
+                memo: sendMemo,
+                conditions: spending,
+                amountSplitTarget: .values(amounts: denominations.map { Cdk.Amount(value: $0) }),
+                sendKind: .onlineExact,
+                includeFee: false,
+                useP2bk: false,
+                maxProofs: nil,
+                metadata: [:],
+                p2pkSigningKeys: ownSecretKeys,
+                p2pkLockedProofSendMode: .swap
+            )
+            let prepared = try await wallet.prepareSend(
+                amount: Cdk.Amount(value: amountSats),
+                options: sendOptions
+            )
+            cdkOpID = prepared.operationId()
+            let cdkToken = try await prepared.confirm(memo: cleanMemo)
+            let encodedV4 = cdkToken.encode()
+            token = try CashuTokenV4Codec.decodeTokenString(encodedV4)
+            await refreshCdkBalanceSilently(for: mintURL)
+            isDemo = false
+            #else
+            throw CashuWalletError.cdkNotLinkedForLiveMintSwap
+            #endif
+        } else if allowTestnetHardwareDemo && (activeEnvironment.isZeroValueTestEnvironment || SaltBackendConfig.networkEnvironment == .testnet) {
+            let demoProofs = denominations.map { denom in
                 let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).saltHexString
                 let p2pkSecret = CashuNUT11Helper.buildP2PKSecretJSON(
                     nonce: nonce,
                     recipientPubkeyHex: contact.pubkeyHex,
                     locktimeUnix: locktimeUnix,
-                    refundPubkeyHex: ownReceivingPubkeyHex
+                    refundPubkeyHex: refundPubkey
                 )
                 let demoC = "02" + SHA256.hash(data: Data((p2pkSecret + ":\(denom)").utf8))
                     .map { String(format: "%02x", $0) }
@@ -1029,6 +1744,12 @@ final class CashuWalletService {
                     dleq: nil
                 )
             }
+            token = CashuTokenV4(
+                mint: mintURL,
+                unit: "sat",
+                memo: "TESTNET HARDWARE DEMO",
+                groups: [CashuKeysetProofGroup(keysetId: "009a1f293253e41e", proofs: demoProofs)]
+            )
             isDemo = true
         } else if !isCdkLinked {
             throw CashuWalletError.cdkNotLinkedForLiveMintSwap
@@ -1039,20 +1760,11 @@ final class CashuWalletService {
             )
         }
 
-        let cleanMemo: String? = isDemo
-            ? "TESTNET HARDWARE DEMO"
-            : memo?.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        let token = CashuTokenV4(
-            mint: mintURL,
-            unit: "sat",
-            memo: cleanMemo?.isEmpty == false ? cleanMemo : nil,
-            groups: [CashuKeysetProofGroup(keysetId: selectedProofs.first?.keysetId ?? "009a1f293253e41e", proofs: selectedProofs)]
-        )
-
         let checkId = UUID()
         let baseURL = CashuMoneyOrderCodec.buildUniversalLink(checkId: nil)
         let strategy = NTAG215BudgetCalculator.evaluateStorageStrategy(for: token, record1URL: baseURL)
+        let tokenString = CashuTokenV4Codec.encodeTokenString(token)
+        let firstLock = token.allProofs.compactMap { CashuNUT11Helper.parseP2PKSecret($0.secret) }.first
 
         switch strategy {
         case .inlineNTAG215:
@@ -1062,19 +1774,19 @@ final class CashuWalletService {
                 universalLinkURL: baseURL,
                 record2MimeType: NTAG215BudgetCalculator.v4MimeType,
                 record2Data: cbor,
-                lockMetadata: CashuNUT11Helper.parseP2PKSecret(selectedProofs.first?.secret ?? ""),
+                lockMetadata: firstLock,
                 strategy: strategy,
-                isTestnetSandboxDemo: isDemo
+                isTestnetSandboxDemo: isDemo,
+                cdkOperationId: cdkOpID,
+                encodedTokenString: tokenString
             )
 
         case .encryptedRelayOverflow:
-            // Seal payload via HybridPQVault X-Wing / ChaChaPoly and persist idempotently at POST /v1/checks
-            let tokenString = CashuTokenV4Codec.encodeTokenString(token)
             let sealedCiphertext = try await HybridPQVault.shared.exportXWingEncryptedPayload(
                 Data(tokenString.utf8),
                 recipientPublicKeyData: nil
             )
-            if SaltBackendConfig.isConfigured && !isDemo {
+            if SaltBackendConfig.isConfigured && !isDemo && activeEnvironment != .localMock {
                 let req = EncryptedCheckUploadRequest(
                     checkId: checkId.uuidString.lowercased(),
                     recipientPubkeyHex: contact.pubkeyHex,
@@ -1104,11 +1816,56 @@ final class CashuWalletService {
                 universalLinkURL: pointerURL,
                 record2MimeType: NTAG215BudgetCalculator.overflowPointerMimeType,
                 record2Data: pointerData,
-                lockMetadata: CashuNUT11Helper.parseP2PKSecret(selectedProofs.first?.secret ?? ""),
+                lockMetadata: firstLock,
                 strategy: strategy,
-                isTestnetSandboxDemo: isDemo
+                isTestnetSandboxDemo: isDemo,
+                cdkOperationId: cdkOpID,
+                encodedTokenString: tokenString
             )
         }
+    }
+
+    /// Reclaims funds from an interrupted NFC write recorded in `NFCTransactionJournal`
+    /// via `Cdk.Wallet.revokeSend(operationId:)` (live mints) or deterministic mock reclaim.
+    @discardableResult
+    func recoverInterruptedNFCWrite(
+        entry: NFCWriteJournalEntry,
+        journal: NFCTransactionJournal = .shared
+    ) async throws -> UInt64 {
+        if activeEnvironment == .localMock {
+            let decoded = try CashuTokenV4Codec.decodeTokenString(entry.encodedToken)
+            let incomingSecrets = Set(decoded.allProofs.map(\.secret))
+            guard mockSpentSecrets.isDisjoint(with: incomingSecrets) else {
+                _ = await journal.updateState(id: entry.id, state: .abandoned, error: "Proofs already redeemed on mint.")
+                throw CashuWalletError.proofsAlreadySpent
+            }
+            mockSpentSecrets.formUnion(incomingSecrets)
+            await persistMockSpentSecrets()
+
+            let reclaimedProofs = NTAG215BudgetCalculator.powerOf2Denominations(for: decoded.totalAmount).map { denom -> CashuMintProof in
+                let secret = "mock_reclaimed_\(UUID().uuidString.lowercased())_\(denom)"
+                let cHex = "02" + SHA256.hash(data: Data(secret.utf8)).map { String(format: "%02x", $0) }.joined()
+                return CashuMintProof(amount: denom, keysetId: "009a1f293253e41e", secret: secret, cHex: cHex)
+            }
+            storedProofs.append(contentsOf: reclaimedProofs)
+            try await persistProofs()
+            _ = await journal.updateState(id: entry.id, state: .reclaimedToWallet)
+            statusMessage = "Reclaimed \(decoded.totalAmount) sats from interrupted NFC write."
+            return decoded.totalAmount
+        }
+
+        #if SALT_ENABLE_CDK && canImport(Cdk)
+        if let opId = entry.cdkOperationId {
+            let wallet = try await cdkWallet(for: entry.mintURL)
+            let reclaimed = try await wallet.revokeSend(operationId: opId)
+            await refreshCdkBalanceSilently(for: entry.mintURL)
+            _ = await journal.updateState(id: entry.id, state: .reclaimedToWallet)
+            statusMessage = "Revoked interrupted send and reclaimed \(reclaimed.value) sats."
+            return reclaimed.value
+        }
+        #endif
+
+        throw CashuWalletError.cdkOperationFailed("No revocable CDK operation ID recorded for this NFC journal entry.")
     }
 
     func fetchOverflowCheck(checkId: UUID) async throws -> RemoteEncryptedCheckRecord {
@@ -1140,44 +1897,77 @@ final class CashuWalletService {
         return Dictionary(decoded.states.map { ($0.Y, $0.state) }, uniquingKeysWith: { a, _ in a })
     }
 
-    private func selectAndWrapProofsLocally(
-        denominations: [UInt64],
-        recipientPubkeyHex: String,
-        locktimeUnix: UInt64?
-    ) throws -> [CashuMintProof] {
-        // Real Mint BDHKE swap happens via `cdk-swift` when linked; local fallback enforces strict balance check.
-        var pool = storedProofs.sorted { $0.amount > $1.amount }
-        var picked: [CashuMintProof] = []
-        var pickedTotal: UInt64 = 0
-        let targetTotal = denominations.reduce(0, +)
+    // MARK: - Internal Helpers & NUT-13 Metadata Export
 
-        for proof in pool {
-            if pickedTotal >= targetTotal { break }
-            picked.append(proof)
-            pickedTotal += proof.amount
-        }
-        guard pickedTotal >= targetTotal else {
-            throw CashuWalletError.insufficientSpendableProofs(
-                availableSats: totalBalanceSats,
-                requestedSats: targetTotal
+    private func enforceExposureCap(incomingSats: UInt64, mintURL: String) throws {
+        let mintPolicy = policy(for: mintURL)
+        let projected = totalBalanceSats &+ incomingSats
+        if projected > mintPolicy.maxExposureSats {
+            throw CashuWalletError.mintExposureCapExceeded(
+                currentSats: totalBalanceSats,
+                incomingSats: incomingSats,
+                capSats: mintPolicy.maxExposureSats
             )
         }
-        pool.removeAll { candidate in picked.contains(where: { $0.secret == candidate.secret }) }
-        return picked.map { proof in
+    }
+
+    private func swapLockedProofsInLocalMock(
+        amountSats: UInt64,
+        denominations: [UInt64],
+        recipientPubkeyHex: String,
+        locktimeUnix: UInt64?,
+        refundPubkeyHex: String?
+    ) async throws -> [CashuMintProof] {
+        guard totalBalanceSats >= amountSats else {
+            throw CashuWalletError.insufficientSpendableProofs(
+                availableSats: totalBalanceSats,
+                requestedSats: amountSats
+            )
+        }
+
+        // Consume enough proofs to cover `amountSats` and return exact change to local vault
+        let sorted = storedProofs.sorted { $0.amount > $1.amount }
+        var consumedSecrets = Set<String>()
+        var consumedTotal: UInt64 = 0
+        for p in sorted {
+            if consumedTotal >= amountSats { break }
+            consumedSecrets.insert(p.secret)
+            consumedTotal += p.amount
+        }
+
+        storedProofs.removeAll { consumedSecrets.contains($0.secret) }
+        mockSpentSecrets.formUnion(consumedSecrets)
+        await persistMockSpentSecrets()
+
+        let change = consumedTotal - amountSats
+        if change > 0 {
+            let changeProofs = NTAG215BudgetCalculator.powerOf2Denominations(for: change).map { denom -> CashuMintProof in
+                let secret = "mock_change_\(UUID().uuidString.lowercased())_\(denom)"
+                let cHex = "02" + SHA256.hash(data: Data(secret.utf8)).map { String(format: "%02x", $0) }.joined()
+                return CashuMintProof(amount: denom, keysetId: "009a1f293253e41e", secret: secret, cHex: cHex)
+            }
+            storedProofs.append(contentsOf: changeProofs)
+        }
+        try await persistProofs()
+
+        return denominations.map { denom in
             let nonce = Data((0..<16).map { _ in UInt8.random(in: 0...255) }).saltHexString
             let p2pkSecret = CashuNUT11Helper.buildP2PKSecretJSON(
                 nonce: nonce,
                 recipientPubkeyHex: recipientPubkeyHex,
                 locktimeUnix: locktimeUnix,
-                refundPubkeyHex: ownReceivingPubkeyHex
+                refundPubkeyHex: refundPubkeyHex
             )
+            let cHex = "02" + SHA256.hash(data: Data((p2pkSecret + ":\(denom)").utf8))
+                .map { String(format: "%02x", $0) }
+                .joined()
             return CashuMintProof(
-                amount: proof.amount,
-                keysetId: proof.keysetId,
+                amount: denom,
+                keysetId: "009a1f293253e41e",
                 secret: p2pkSecret,
-                cHex: proof.cHex,
-                witness: proof.witness,
-                dleq: proof.dleq
+                cHex: cHex,
+                witness: nil,
+                dleq: nil
             )
         }
     }
@@ -1189,8 +1979,9 @@ final class CashuWalletService {
         for proof in storedProofs {
             counters[proof.keysetId, default: 0] += 1
         }
+        let knownMints = Array(Set(([activeMintURL] + Array(mintPolicies.keys)).filter { !$0.isEmpty })).sorted()
         return CashuNUT13RecoveryMetadata(
-            mintURLs: activeMintURL.isEmpty ? [] : [activeMintURL],
+            mintURLs: knownMints,
             keysetCounters: counters,
             trackedProofCount: storedProofs.count,
             trackedBalanceSats: totalBalanceSats,
@@ -1200,9 +1991,20 @@ final class CashuWalletService {
 
     func restoreMintMetadata(from metadata: CashuNUT13RecoveryMetadata) {
         if let firstMint = metadata.mintURLs.first, !firstMint.isEmpty {
-            activeMintURL = firstMint
+            activeMintURL = Self.normalizeMintURL(firstMint)
         }
         statusMessage = "Restored Cashu mint metadata (\(metadata.mintURLs.first ?? activeMintURL)). Note: Mint balances remain custodial."
+    }
+
+    private static func normalizeMintURL(_ url: String) -> String {
+        url.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+
+    static func isValidCompressedPubkeyHex(_ hex: String) -> Bool {
+        let lower = hex.lowercased()
+        guard lower.count == 66, (lower.hasPrefix("02") || lower.hasPrefix("03")) else { return false }
+        return lower.allSatisfy { $0.isHexDigit }
     }
 
     private func persistProofs() async throws {
@@ -1211,8 +2013,44 @@ final class CashuWalletService {
         try sealed.write(to: url, options: [.atomic, .completeFileProtection])
     }
 
+    private func persistReceipts() async {
+        let url = storageURL(Self.receiptsFileName)
+        if let sealed = try? await HybridPQVault.shared.sealCodable(pendingOfflineReceipts, context: Self.receiptsContext) {
+            try? sealed.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    private func persistPolicies() async {
+        let url = storageURL(Self.policiesFileName)
+        if let sealed = try? await HybridPQVault.shared.sealCodable(mintPolicies, context: Self.policiesContext) {
+            try? sealed.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    private func persistMockSpentSecrets() async {
+        let url = storageURL(Self.spentSecretsFileName)
+        if let sealed = try? await HybridPQVault.shared.sealCodable(Array(mockSpentSecrets), context: Self.mockSpentContext) {
+            try? sealed.write(to: url, options: [.atomic, .completeFileProtection])
+        }
+    }
+
+    private func environmentDirectory() -> URL {
+        let root: URL
+        if let customStorageRoot {
+            root = customStorageRoot
+        } else {
+            root = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
+                .appendingPathComponent("Cashu", isDirectory: true)
+        }
+        var envDir = root.appendingPathComponent(activeEnvironment.storageNamespace, isDirectory: true)
+        try? FileManager.default.createDirectory(at: envDir, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? envDir.setResourceValues(values)
+        return envDir
+    }
+
     private func storageURL(_ fileName: String) -> URL {
-        let dir = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
-        return dir.appendingPathComponent(fileName)
+        environmentDirectory().appendingPathComponent(fileName)
     }
 }
