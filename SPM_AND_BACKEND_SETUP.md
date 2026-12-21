@@ -10,11 +10,11 @@ The iOS codebase compiles standalone out-of-the-box with graceful `#if canImport
 
 Add these official Swift packages in **Xcode -> Salt Project -> Package Dependencies (`+`)** to activate live on-device chain signing and mint BDHKE swaps:
 
-| Rail | Repository URL | Minimum Version | Linked Targets |
-| --- | --- | --- | --- |
-| Bitcoin (`BitcoinDevKit`) | `https://github.com/bitcoindevkit/bdk-swift` | `3.2.0` | `Salt` |
-| Cashu eCash (`Cdk`) | `https://github.com/cashubtc/cdk-swift` | `0.16.0` | `Salt` |
-| Ethereum (`web3swift`, `Web3Core`) | `https://github.com/web3swift-team/web3swift` | `3.3.4` | `Salt` |
+| Rail | Repository URL | Minimum Version | Linked Targets | Status |
+| --- | --- | --- | --- | --- |
+| Bitcoin (`BitcoinDevKit`) | `https://github.com/bitcoindevkit/bdk-swift` | `3.2.0` | `Salt` | Linked (`SALT_ENABLE_BDK` enabled in Debug & Release) |
+| Cashu eCash (`Cdk`) | `https://github.com/cashubtc/cdk-swift` | `0.16.0` | `Salt` | Optional |
+| Ethereum (`web3swift`, `Web3Core`) | `https://github.com/web3swift-team/web3swift` | `3.3.4` | `Salt` | Optional |
 
 ---
 

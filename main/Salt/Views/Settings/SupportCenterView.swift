@@ -32,6 +32,10 @@ struct SupportCenterView: View {
         (
             "How can I customize appearance or remove a wallet?",
             "Choose your preferred accent Color and Font design (Regular, Rounded, Monospaced, or Serif) in Settings ▸ Appearance. Swipe left on any wallet row in Settings or Wallets to delete it."
+        ),
+        (
+            "Where can I find FFmpeg source code and LGPL relinking info?",
+            "Salt bundles FFmpeg 9.0.2 (LGPL v2.1+) and FFmpegKitNext 9.0.2 (LGPL v3.0) as dynamic XCFrameworks with GPL/nonfree disabled. Matching Salt source revisions and relinking scripts are published alongside every release."
         )
     ]
 
@@ -51,6 +55,37 @@ struct SupportCenterView: View {
                     ForEach(faqItems, id: \.question) { item in
                         SettingsFAQCard(question: item.question, answer: item.answer)
                     }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label("FFmpeg 9.0.2 & Open-Source Source Notice", systemImage: "play.rectangle.on.rectangle.fill")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(Color.appPrimary)
+
+                        Text("Salt uses FFmpeg 9.0.2 (LGPL v2.1+) and FFmpegKitNext 9.0.2 (LGPL v3.0) with GPL and nonfree components disabled. Matching Salt source revisions and relinking materials are published alongside every binary release.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+
+                        NavigationLink {
+                            FFmpegLegalView()
+                                .environmentObject(appearance)
+                        } label: {
+                            Label("View Bundled Licenses & Relinking Guide", systemImage: "doc.text.fill")
+                                .font(.caption.weight(.semibold))
+                        }
+
+                        Link("Matching Salt Source Releases", destination: URL(string: "https://github.com/IMDANIELAUSTIN/lil-wallet/releases")!)
+                            .font(.caption.weight(.semibold))
+
+                        Link("Official FFmpeg Compliance Checklist", destination: URL(string: "https://ffmpeg.org/legal.html")!)
+                            .font(.caption.weight(.semibold))
+
+                        Text("This implementation supports compliance but is not a substitute for jurisdiction-specific legal review.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
                     Spacer(minLength: 24)
                 }

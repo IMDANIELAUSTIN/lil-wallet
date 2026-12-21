@@ -62,6 +62,18 @@ struct WalletAboutDetailView: View {
                     .foregroundStyle(Color.appPrimary)
                     .padding(.vertical, 4)
             }
+
+            Section {
+                Button {
+                    let lesson = SaltCurriculumCatalog.lesson(forAboutTopic: topic)
+                    SaltTipCoordinator.shared.openLesson(id: lesson.id)
+                } label: {
+                    Label("Start Interactive Lesson", systemImage: "books.vertical.fill")
+                        .font(.system(.body, design: appearance.getAppFont()).weight(.semibold))
+                }
+            } footer: {
+                Text("Earn Salt Points and redeem them for verifiable NFT Medals in your Gallery.")
+            }
         }
         .navigationTitle(topic.title)
         .navigationBarTitleDisplayMode(.inline)

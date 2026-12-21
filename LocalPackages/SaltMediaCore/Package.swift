@@ -12,15 +12,19 @@ let package = Package(
             targets: ["SaltMediaCore"]
         )
     ],
-    dependencies: [],
+    dependencies: [
+        .package(path: "../SaltFFmpeg")
+    ],
     targets: [
         .target(
             name: "CSaltFFmpegBridge",
-            dependencies: [],
+            dependencies: [
+                .product(name: "SaltFFmpeg", package: "SaltFFmpeg")
+            ],
             path: "Sources/CSaltFFmpegBridge",
             publicHeadersPath: "include",
             cSettings: [
-                .define("SALT_FFMPEG_ENABLED", to: "0")
+                .define("SALT_FFMPEG_ENABLED", to: "1")
             ],
             linkerSettings: [
                 .linkedFramework("VideoToolbox"),
@@ -34,7 +38,8 @@ let package = Package(
         .target(
             name: "SaltMediaCore",
             dependencies: [
-                "CSaltFFmpegBridge"
+                "CSaltFFmpegBridge",
+                .product(name: "SaltFFmpeg", package: "SaltFFmpeg")
             ],
             path: "Sources/SaltMediaCore",
             swiftSettings: [

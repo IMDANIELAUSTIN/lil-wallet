@@ -732,7 +732,7 @@ private final class NTAG215LockCoordinator: NSObject, NFCTagReaderSessionDelegat
                 }
 
                 let proceedAfterOptionalAuth: @Sendable () -> Void = {
-                    let session = sessionBox.value
+                    _ = sessionBox.value
                     let mifare = mifareBox.value
                     // Read 16 bytes starting at cfg0Page to preserve existing mirror & config bits
                     mifare.sendMiFareCommand(commandPacket: Data([0x30, cfg0Page])) { cfgData, readErr in

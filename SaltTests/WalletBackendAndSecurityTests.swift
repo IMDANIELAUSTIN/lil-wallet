@@ -76,3 +76,124 @@ struct WalletBackendAndSecurityTests {
         #expect(matched.chainTxHash == "0xdeadbeef")
     }
 }
+
+@Suite("BitcoinDevKit Sovereign Taproot Wallet")
+@MainActor
+struct BitcoinDevKitWalletTests {
+    private func makeIsolatedVaultDirectory() -> URL {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SaltBDKTests-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    @Test("BitcoinDevKit is linked and SALT_ENABLE_BDK is active in Salt target")
+    func bdkLinkedFlagActive() {
+        #expect(BitcoinWalletService.shared.isBDKLinked == true)
+    }
+
+    @Test("Provisions BIP-86 Taproot wallet, rotates fresh addresses, and reloads persisted SQLite vault")
+    func provisionRotateAndReloadTaprootWallet() async throws {
+        let tempDir = makeIsolatedVaultDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let service = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
+        #expect(service.hasSovereignWallet == false)
+
+        try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
+        #expect(service.hasSovereignWallet == true)
+
+        let firstAddress = service.currentReceiveAddress
+        #expect(firstAddress.hasPrefix("tb1p"))
+
+        let bip21 = service.buildBIP21RequestURI(sats: 10_000)
+        #expect(bip21 == "bitcoin:\(firstAddress)?amount=0.0001")
+
+        let secondAddress = service.rotateFreshReceiveAddress()
+        #expect(secondAddress.hasPrefix("tb1p"))
+        #expect(secondAddress != firstAddress)
+        #expect(service.rotatedReceiveCount == 1)
+
+        // Reload from persisted HybridPQVault descriptors + SQLite DB in a fresh service instance.
+        let reloaded = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
+        #expect(reloaded.hasSovereignWallet == true)
+        try await reloaded.createOrLoadSovereignWallet(syncAfterLoad: false)
+        #expect(reloaded.currentReceiveAddress.hasPrefix("tb1p"))
+    }
+
+    @Test("Migrates legacy pending-bdk placeholder descriptor file to a live Taproot wallet")
+    func migratesLegacyPendingPlaceholder() async throws {
+        let tempDir = makeIsolatedVaultDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let service = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
+        let placeholder = SealedBitcoinDescriptorMaterial(
+            externalDescriptor: "pending-bdk-taproot-0123456789abcdef",
+            internalDescriptor: "pending-bdk-change-0123456789abcdef",
+            createdAt: Date()
+        )
+        let sealed = try await HybridPQVault.shared.sealCodable(placeholder, context: BitcoinWalletService.vaultContext)
+        try sealed.write(to: service.storageURL(for: .signet), options: [.atomic])
+        service.refreshStoredDescriptorState()
+        #expect(service.hasSovereignWallet == true)
+
+        try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
+        #expect(service.currentReceiveAddress.hasPrefix("tb1p"))
+    }
+
+    @Test("Validates addresses across networks and surfaces insufficient funds for unfunded wallet")
+    func validatesAddressAndInsufficientFunds() async throws {
+        let tempDir = makeIsolatedVaultDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let signetService = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
+        try await signetService.createOrLoadSovereignWallet(syncAfterLoad: false)
+        let validSignetAddress = signetService.currentReceiveAddress
+
+        // Malformed address fails with invalidAddress
+        do {
+            _ = try await signetService.sendBitcoin(to: "not-a-valid-address", amountSats: 1_000, feeRate: 2.0)
+            Issue.record("Expected invalidAddress for malformed destination")
+        } catch let error as BitcoinWalletError {
+            #expect(error == .invalidAddress)
+        }
+
+        // Derive a real mainnet Taproot address and ensure Signet rejects cross-network destination
+        let mainnetService = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .mainnet)
+        try await mainnetService.createOrLoadSovereignWallet(syncAfterLoad: false)
+        let validMainnetAddress = mainnetService.currentReceiveAddress
+        #expect(validMainnetAddress.hasPrefix("bc1p"))
+
+        do {
+            _ = try await signetService.sendBitcoin(to: validMainnetAddress, amountSats: 1_000, feeRate: 2.0)
+            Issue.record("Expected invalidAddress for mainnet destination on signet")
+        } catch let error as BitcoinWalletError {
+            #expect(error == .invalidAddress)
+        }
+
+        // Valid signet destination on an unfunded wallet throws insufficientFunds
+        do {
+            _ = try await signetService.sendBitcoin(to: validSignetAddress, amountSats: 10_000, feeRate: 2.0)
+            Issue.record("Expected insufficientFunds for unfunded wallet")
+        } catch let error as BitcoinWalletError {
+            #expect(error == .insufficientFunds)
+        }
+    }
+
+    @Test("Switching global environment resets active BDK wallet handle and derives target network addresses")
+    func environmentSwitchResetsWalletState() async throws {
+        let tempDir = makeIsolatedVaultDirectory()
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let service = BitcoinWalletService(storageDirectory: tempDir, initialNetwork: .signet)
+        try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
+        #expect(service.currentReceiveAddress.hasPrefix("tb1p"))
+
+        service.syncWithGlobalEnvironment(.mainnet)
+        #expect(service.selectedNetwork == .mainnet)
+        #expect(service.currentReceiveAddress.isEmpty)
+
+        try await service.createOrLoadSovereignWallet(syncAfterLoad: false)
+        #expect(service.currentReceiveAddress.hasPrefix("bc1p"))
+    }
+}

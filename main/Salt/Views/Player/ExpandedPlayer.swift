@@ -340,20 +340,20 @@ struct ExpandedPlayer: View {
                     x: 0,
                     y: playerManager.isPlaying ? 14 : 7
                 )
-                .animation(.spring(response: 0.42, dampingFraction: 0.78), value: playerManager.isPlaying)
+                .animation(OrchardMotion.snappy, value: playerManager.isPlaying)
         }
     }
 
     private func toggleVideoOverlay() {
         overlayHideTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(OrchardMotion.snappy) {
             showVideoOverlayControls.toggle()
         }
         if showVideoOverlayControls {
             overlayHideTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(3.5))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(OrchardMotion.snappy) {
                     showVideoOverlayControls = false
                 }
             }
@@ -521,7 +521,7 @@ struct ExpandedPlayer: View {
                         Button {
                             showInspectorSheet = true
                         } label: {
-                            Label("Tracks, Dolby & Media Inspector", systemImage: "waveform.and.magnifyingglass")
+                            Label("Tracks & Media Inspector", systemImage: "waveform.and.magnifyingglass")
                         }
 
                         Button {

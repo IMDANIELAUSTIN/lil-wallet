@@ -9,7 +9,7 @@
 import Foundation
 import CryptoKit
 import Observation
-#if canImport(BitcoinDevKit)
+#if SALT_ENABLE_BDK
 import BitcoinDevKit
 #endif
 
@@ -41,6 +41,25 @@ enum BitcoinNetworkRail: String, CaseIterable, Identifiable, Codable, Sendable {
     }
 }
 
+#if SALT_ENABLE_BDK
+extension BitcoinNetworkRail {
+    var bdkNetwork: BitcoinDevKit.Network {
+        switch self {
+        case .mainnet: return .bitcoin
+        case .testnet: return .testnet4
+        case .signet: return .signet
+        }
+    }
+
+    var bdkNetworkKind: BitcoinDevKit.NetworkKind {
+        switch self {
+        case .mainnet: return .main
+        case .testnet, .signet: return .test
+        }
+    }
+}
+#endif
+
 struct BitcoinBalanceSummary: Equatable, Sendable {
     let confirmedSats: UInt64
     let unconfirmedSats: UInt64
@@ -65,27 +84,30 @@ struct BitcoinFeeSelection: Identifiable, Hashable, Sendable {
     ]
 }
 
-enum BitcoinWalletError: LocalizedError, Sendable {
+enum BitcoinWalletError: LocalizedError, Equatable, Sendable {
     case sdkNotLinked
     case invalidAddress
     case walletNotInitialized
     case insufficientFunds
+    case signingIncomplete
 
     var errorDescription: String? {
         switch self {
         case .sdkNotLinked:
-            return "Add `bitcoindevkit/bdk-swift` (`BitcoinDevKit` >= 3.2.0) in Xcode Package Dependencies to enable live Bitcoin SPV/Esplora signing."
+            return "Add `bitcoindevkit/bdk-swift` (`BitcoinDevKit` >= 3.2.0) in Xcode Package Dependencies and define `SALT_ENABLE_BDK` to enable live Bitcoin SPV/Esplora signing."
         case .invalidAddress:
             return "Enter a valid Bitcoin address matching the active network."
         case .walletNotInitialized:
             return "Create or import a Bitcoin vault key first."
         case .insufficientFunds:
             return "Balance is insufficient to cover the amount plus mining fee."
+        case .signingIncomplete:
+            return "Unable to finalize Bitcoin PSBT signature with the sovereign Taproot key."
         }
     }
 }
 
-private struct SealedBitcoinDescriptorMaterial: Codable, Sendable {
+struct SealedBitcoinDescriptorMaterial: Codable, Sendable {
     let externalDescriptor: String
     let internalDescriptor: String
     let createdAt: Date
@@ -105,36 +127,87 @@ final class BitcoinWalletService {
     var statusMessage: String?
     var hasSovereignWallet = false
 
-    #if canImport(BitcoinDevKit)
+    #if SALT_ENABLE_BDK
     private var bdkWallet: BitcoinDevKit.Wallet?
+    private var bdkPersister: Persister?
+    private var loadedWalletNetwork: BitcoinNetworkRail?
     #endif
 
-    private static let seedFilePrefix = "salt_btc_seed_"
-    private static let vaultContext = Data("salt.bitcoin.descriptor.v1".utf8)
+    private let customStorageDirectory: URL?
+    static let seedFilePrefix = "salt_btc_seed_"
+    static let vaultContext = Data("salt.bitcoin.descriptor.v1".utf8)
+    private static let esploraTimeoutSeconds: UInt64 = 15
 
     var isBDKLinked: Bool {
-        #if canImport(BitcoinDevKit)
+        #if SALT_ENABLE_BDK
         return true
         #else
         return false
         #endif
     }
 
-    private init() {
+    internal init(storageDirectory: URL? = nil, initialNetwork: BitcoinNetworkRail? = nil) {
+        self.customStorageDirectory = storageDirectory
+        if let initialNetwork {
+            self.selectedNetwork = initialNetwork
+        } else {
+            self.selectedNetwork = (SaltBackendConfig.networkEnvironment == .mainnet) ? .mainnet : .signet
+        }
         refreshStoredDescriptorState()
     }
 
     func syncWithGlobalEnvironment(_ env: SaltNetworkEnvironment) {
-        selectedNetwork = (env == .mainnet) ? .mainnet : .signet
+        let target: BitcoinNetworkRail = (env == .mainnet) ? .mainnet : .signet
+        guard selectedNetwork != target else {
+            refreshStoredDescriptorState()
+            return
+        }
+        selectedNetwork = target
+        #if SALT_ENABLE_BDK
+        bdkWallet = nil
+        bdkPersister = nil
+        loadedWalletNetwork = nil
+        #endif
+        balance = BitcoinBalanceSummary(confirmedSats: 0, unconfirmedSats: 0)
+        currentReceiveAddress = ""
+        rotatedReceiveCount = 0
+        statusMessage = nil
         refreshStoredDescriptorState()
     }
 
-    private func storageURL(for network: BitcoinNetworkRail) -> URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SaltVault", isDirectory: true)
+    internal func storageURL(for network: BitcoinNetworkRail) -> URL {
+        let dir: URL
+        if let customStorageDirectory {
+            dir = customStorageDirectory
+        } else {
+            dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("SaltVault", isDirectory: true)
+        }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.appendingPathComponent("\(Self.seedFilePrefix)\(network.rawValue).sealed.bin")
     }
+
+    private func sqliteURL(for network: BitcoinNetworkRail) -> URL {
+        storageURL(for: network).deletingPathExtension().appendingPathExtension("bdk.sqlite")
+    }
+
+    private func removeSQLiteFiles(at dbURL: URL) {
+        let fm = FileManager.default
+        let paths = [dbURL.path, "\(dbURL.path)-wal", "\(dbURL.path)-shm"]
+        for path in paths where fm.fileExists(atPath: path) {
+            try? fm.removeItem(atPath: path)
+        }
+    }
+
+    #if SALT_ENABLE_BDK
+    private func updateBalance(from wallet: BitcoinDevKit.Wallet) {
+        let bal = wallet.balance()
+        balance = BitcoinBalanceSummary(
+            confirmedSats: bal.confirmed.toSat(),
+            unconfirmedSats: bal.trustedPending.toSat() + bal.untrustedPending.toSat()
+        )
+    }
+    #endif
 
     func refreshStoredDescriptorState() {
         let exists = FileManager.default.fileExists(atPath: storageURL(for: selectedNetwork).path)
@@ -144,35 +217,61 @@ final class BitcoinWalletService {
         }
     }
 
-    func createOrLoadSovereignWallet() async throws {
+    func createOrLoadSovereignWallet(syncAfterLoad: Bool = true) async throws {
         statusMessage = nil
 
-        #if canImport(BitcoinDevKit)
-        let bdkNet: BitcoinDevKit.Network = switch selectedNetwork {
-        case .mainnet: .bitcoin
-        case .testnet: .testnet4
-        case .signet: .signet
+        #if SALT_ENABLE_BDK
+        let network = selectedNetwork
+        let bdkNet = network.bdkNetwork
+        let bdkNetKind = network.bdkNetworkKind
+
+        if let existing = bdkWallet, loadedWalletNetwork == network {
+            hasSovereignWallet = true
+            if currentReceiveAddress.isEmpty {
+                let receiveInfo = existing.nextUnusedAddress(keychain: .external)
+                if let persister = bdkPersister {
+                    _ = try? existing.persist(persister: persister)
+                }
+                currentReceiveAddress = receiveInfo.address.description
+            }
+            updateBalance(from: existing)
+            if syncAfterLoad {
+                await syncEsplora()
+            }
+            return
         }
 
-        let url = storageURL(for: selectedNetwork)
+        // Release any open SQLite handle from a different network before opening the target DB.
+        bdkWallet = nil
+        bdkPersister = nil
+        loadedWalletNetwork = nil
+
+        let url = storageURL(for: network)
+        let dbURL = sqliteURL(for: network)
         let externalDesc: String
         let internalDesc: String
+        var generatedFreshDescriptors = false
 
         if let encrypted = try? Data(contentsOf: url),
            let sealed = try? await HybridPQVault.shared.unsealCodable(
                SealedBitcoinDescriptorMaterial.self,
                from: encrypted,
                context: Self.vaultContext
-           ) {
+           ),
+           !sealed.externalDescriptor.hasPrefix("pending-bdk-"),
+           !sealed.internalDescriptor.hasPrefix("pending-bdk-"),
+           (try? Descriptor(descriptor: sealed.externalDescriptor, networkKind: bdkNetKind)) != nil,
+           (try? Descriptor(descriptor: sealed.internalDescriptor, networkKind: bdkNetKind)) != nil {
             externalDesc = sealed.externalDescriptor
             internalDesc = sealed.internalDescriptor
         } else {
             let mnemonic = Mnemonic(wordCount: .words12)
-            let secretKey = DescriptorSecretKey(network: bdkNet, mnemonic: mnemonic, password: nil)
-            let ext = Descriptor.newBip86(secretKey: secretKey, keychain: .external, network: bdkNet)
-            let int = Descriptor.newBip86(secretKey: secretKey, keychain: .internal, network: bdkNet)
-            externalDesc = ext.descriptionWithSecret(secretKey: secretKey)
-            internalDesc = int.descriptionWithSecret(secretKey: secretKey)
+            let secretKey = DescriptorSecretKey(networkKind: bdkNetKind, mnemonic: mnemonic, password: nil)
+            let ext = Descriptor.newBip86(secretKey: secretKey, keychainKind: .external, networkKind: bdkNetKind)
+            let int = Descriptor.newBip86(secretKey: secretKey, keychainKind: .internal, networkKind: bdkNetKind)
+            externalDesc = ext.toStringWithSecret()
+            internalDesc = int.toStringWithSecret()
+            generatedFreshDescriptors = true
 
             let material = SealedBitcoinDescriptorMaterial(
                 externalDescriptor: externalDesc,
@@ -181,22 +280,51 @@ final class BitcoinWalletService {
             )
             let sealed = try await HybridPQVault.shared.sealCodable(material, context: Self.vaultContext)
             try sealed.write(to: url, options: [.atomic, .completeFileProtection])
+            removeSQLiteFiles(at: dbURL)
         }
 
-        let extDescriptor = try Descriptor(descriptor: externalDesc, network: bdkNet)
-        let intDescriptor = try Descriptor(descriptor: internalDesc, network: bdkNet)
-        let dbPath = url.deletingPathExtension().appendingPathExtension("bdk.sqlite").path
-        let conn = try Connection(path: dbPath)
-        let loaded = try BitcoinDevKit.Wallet(
-            descriptor: extDescriptor,
-            changeDescriptor: intDescriptor,
-            network: bdkNet,
-            connection: conn
-        )
+        let extDescriptor = try Descriptor(descriptor: externalDesc, networkKind: bdkNetKind)
+        let intDescriptor = try Descriptor(descriptor: internalDesc, networkKind: bdkNetKind)
+        let persister = try Persister.newSqlite(path: dbURL.path)
+
+        let loaded: BitcoinDevKit.Wallet
+        if generatedFreshDescriptors {
+            loaded = try BitcoinDevKit.Wallet(
+                descriptor: extDescriptor,
+                changeDescriptor: intDescriptor,
+                network: bdkNet,
+                persister: persister
+            )
+        } else {
+            do {
+                loaded = try BitcoinDevKit.Wallet.load(
+                    descriptor: extDescriptor,
+                    changeDescriptor: intDescriptor,
+                    persister: persister
+                )
+            } catch LoadWithPersistError.CouldNotLoad {
+                loaded = try BitcoinDevKit.Wallet(
+                    descriptor: extDescriptor,
+                    changeDescriptor: intDescriptor,
+                    network: bdkNet,
+                    persister: persister
+                )
+            }
+        }
+
+        bdkPersister = persister
         bdkWallet = loaded
+        loadedWalletNetwork = network
         hasSovereignWallet = true
-        rotateFreshReceiveAddress()
-        await syncEsplora()
+
+        let receiveInfo = loaded.nextUnusedAddress(keychain: .external)
+        _ = try? loaded.persist(persister: persister)
+        currentReceiveAddress = receiveInfo.address.description
+        updateBalance(from: loaded)
+
+        if syncAfterLoad {
+            await syncEsplora()
+        }
         #else
         // Persist a sealed placeholder descriptor commitment until BDK SPM framework is linked in Xcode.
         let url = storageURL(for: selectedNetwork)
@@ -218,9 +346,12 @@ final class BitcoinWalletService {
     /// Always reveals a fresh single-use receive address (never reusing public keys) for stronger privacy & PQ hygiene.
     @discardableResult
     func rotateFreshReceiveAddress() -> String {
-        #if canImport(BitcoinDevKit)
+        #if SALT_ENABLE_BDK
         if let wallet = bdkWallet {
             let info = wallet.revealNextAddress(keychain: .external)
+            if let persister = bdkPersister {
+                _ = try? wallet.persist(persister: persister)
+            }
             currentReceiveAddress = info.address.description
             rotatedReceiveCount += 1
             return currentReceiveAddress
@@ -240,23 +371,38 @@ final class BitcoinWalletService {
     }
 
     func syncEsplora() async {
-        #if canImport(BitcoinDevKit)
-        guard let wallet = bdkWallet else { return }
+        #if SALT_ENABLE_BDK
+        guard let wallet = bdkWallet, loadedWalletNetwork == selectedNetwork else { return }
+        let targetNetwork = selectedNetwork
+        let endpoint = targetNetwork.esploraEndpoint
+        let timeout = Self.esploraTimeoutSeconds
         isSyncing = true
         defer { isSyncing = false }
 
         do {
-            let client = EsploraClient(url: selectedNetwork.esploraEndpoint)
-            let request = wallet.startFullScan().build()
-            let update = try client.fullScan(request: request, stopGap: 20, parallelRequests: 4)
+            let request = try wallet.startFullScan().build()
+            let update = try await Task.detached(priority: .userInitiated) {
+                let client = EsploraClient(url: endpoint, timeout: timeout)
+                return try client.fullScan(request: request, stopGap: 20, parallelRequests: 4)
+            }.value
+
+            guard bdkWallet === wallet, selectedNetwork == targetNetwork else { return }
             try wallet.applyUpdate(update: update)
-            let bal = wallet.balance()
-            balance = BitcoinBalanceSummary(
-                confirmedSats: bal.confirmed.toSat(),
-                unconfirmedSats: (bal.trustedPending.toSat() + bal.untrustedPending.toSat())
-            )
-            statusMessage = "Synced \(selectedNetwork.displayName)"
+            if let persister = bdkPersister {
+                _ = try? wallet.persist(persister: persister)
+            }
+            updateBalance(from: wallet)
+
+            let freshUnused = wallet.nextUnusedAddress(keychain: .external)
+            if freshUnused.address.description != currentReceiveAddress {
+                currentReceiveAddress = freshUnused.address.description
+                if let persister = bdkPersister {
+                    _ = try? wallet.persist(persister: persister)
+                }
+            }
+            statusMessage = "Synced \(targetNetwork.displayName)"
         } catch {
+            guard selectedNetwork == targetNetwork else { return }
             statusMessage = "Sync failed: \(error.localizedDescription)"
         }
         #else
@@ -277,36 +423,64 @@ final class BitcoinWalletService {
             throw BitcoinWalletError.insufficientFunds
         }
 
-        #if canImport(BitcoinDevKit)
-        if bdkWallet == nil {
+        #if SALT_ENABLE_BDK
+        if bdkWallet == nil || loadedWalletNetwork != selectedNetwork {
             try await createOrLoadSovereignWallet()
         }
         guard let wallet = bdkWallet else {
             throw BitcoinWalletError.walletNotInitialized
         }
 
-        let bdkNet: BitcoinDevKit.Network = switch selectedNetwork {
-        case .mainnet: .bitcoin
-        case .testnet: .testnet4
-        case .signet: .signet
+        let targetNetwork = selectedNetwork
+        let bdkNet = targetNetwork.bdkNetwork
+        let endpoint = targetNetwork.esploraEndpoint
+        let timeout = Self.esploraTimeoutSeconds
+
+        let recipient: Address
+        do {
+            recipient = try Address(address: trimmed, network: bdkNet)
+        } catch {
+            throw BitcoinWalletError.invalidAddress
+        }
+        guard recipient.isValidForNetwork(network: bdkNet) else {
+            throw BitcoinWalletError.invalidAddress
         }
 
-        let recipient = try Address(address: trimmed, network: bdkNet)
-        let psbt = try TxBuilder()
-            .addRecipient(script: recipient.scriptPubkey(), amount: Amount.fromSat(satoshi: amountSats))
-            .feeRate(feeRate: FeeRate.fromSatPerVb(satPerVb: UInt64(max(1, feeRate))))
-            .finish(wallet: wallet)
+        let clampedSatVb = UInt64(max(1.0, feeRate.rounded(.up)))
+        let parsedFeeRate = try FeeRate.fromSatPerVb(satVb: clampedSatVb)
 
-        _ = try wallet.sign(psbt: psbt)
+        let psbt: Psbt
+        do {
+            psbt = try TxBuilder()
+                .addRecipient(script: recipient.scriptPubkey(), amount: Amount.fromSat(satoshi: amountSats))
+                .feeRate(feeRate: parsedFeeRate)
+                .finish(wallet: wallet)
+        } catch CreateTxError.InsufficientFunds, CreateTxError.NoUtxosSelected {
+            throw BitcoinWalletError.insufficientFunds
+        } catch CreateTxError.CoinSelection(let message) where message.localizedCaseInsensitiveContains("insufficient") {
+            throw BitcoinWalletError.insufficientFunds
+        }
+
+        let finalized = try wallet.sign(psbt: psbt)
+        guard finalized else {
+            throw BitcoinWalletError.signingIncomplete
+        }
         let tx = try psbt.extractTx()
-        let txid = tx.computeTxid()
-        let client = EsploraClient(url: selectedNetwork.esploraEndpoint)
-        try client.broadcast(transaction: tx)
+        let txid = tx.computeTxid().description
+
+        try await Task.detached(priority: .userInitiated) {
+            let client = EsploraClient(url: endpoint, timeout: timeout)
+            try client.broadcast(transaction: tx)
+        }.value
+
+        if let persister = bdkPersister {
+            _ = try? wallet.persist(persister: persister)
+        }
 
         let payloadDict: [String: Any] = [
             "rail": "bitcoin",
             "operation": "send",
-            "network": selectedNetwork == .mainnet ? "mainnet" : "testnet",
+            "network": targetNetwork == .mainnet ? "mainnet" : "testnet",
             "amountDisplay": "\(amountSats) sats",
             "assetSymbol": "BTC",
             "chainTxHash": txid,

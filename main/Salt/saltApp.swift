@@ -65,6 +65,10 @@ struct SaltApp: App {
     @StateObject private var transcodeManager = MediaTranscodeManager()
     let persistenceController = PersistenceController.shared
 
+    init() {
+        SaltTipCoordinator.shared.configureTipKit()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -89,6 +93,12 @@ struct SaltApp: App {
     }
 
     private func handleIncomingURL(_ url: URL) {
+        if url.scheme?.lowercased() == "salt", url.host?.lowercased() == "plaid-callback" {
+            Task { @MainActor in
+                await PlaidPortfolioService.shared.handlePlaidCallbackURL(url)
+            }
+            return
+        }
         if let payCardPayload = MultiAddressNFCCardCodec.decodeUniversalLink(url) {
             NotificationCenter.default.post(name: .saltTapToPayCardLink, object: payCardPayload)
             return

@@ -250,7 +250,7 @@ struct SaltMediaEngineTests {
             metadata: makeMeta(container: .mp4, vCodec: .hevc, aCodec: .ac4Atmos),
             capabilities: capsWithAV1HW
         )
-        if case .dolbyAC4Hybrid = ac4MP4 {} else { Issue.record("Expected dolbyAC4Hybrid for AC-4 MP4") }
+        if case .ffmpegSampleBuffer = ac4MP4 {} else { Issue.record("Expected unsupported native audio to use the fallback backend") }
     }
 
     // MARK: - Transcode Argument Builder & Thermal Throttling Tests

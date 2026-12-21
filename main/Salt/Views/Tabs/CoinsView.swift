@@ -8,6 +8,7 @@
 import SwiftUI
 import CoreData
 import UniformTypeIdentifiers
+import TipKit
 
 struct CoinsView: View {
     enum GalleryFilter: String, CaseIterable, Identifiable {
@@ -18,8 +19,6 @@ struct CoinsView: View {
         var id: String { rawValue }
     }
 
-    @State private var showActivityView = CommandLine.arguments.contains("-openActivity")
-    @State private var showSettingsView = CommandLine.arguments.contains("-openSettings")
     @State private var showAddWalletView = false
     @State private var showImportSheet = false
     @State private var showMediaVault = false
@@ -41,10 +40,23 @@ struct CoinsView: View {
     @State private var marketService = MarketDataService.shared
     @State private var isBalanceSplit = false
     @State private var showStablecoinSheet = false
+    @State private var showUBIPaperSheet = false
+    @State private var showPlaidLinkSheet = false
+    @State private var experienceMode = SaltExperienceModeStore.shared
+    @State private var academyStore = SaltAcademyStore.shared
+    @State private var tipCoordinator = SaltTipCoordinator.shared
+    @State private var paperService = UBIPaperTradingService.shared
+    @State private var plaidService = PlaidPortfolioService.shared
+    private let onShowChats: (() -> Void)?
+
+    private let balanceNetWorthTip = BalanceNetWorthTip()
+    private let walletActionsTip = WalletActionsTip()
+    private let portfolioEducationTip = PortfolioEducationTip()
+    private let galleryMedalsTip = GalleryMedalsTip()
+    private let addWalletFinalTip = AddWalletFinalTip()
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @EnvironmentObject var mediaPlayer: MediaPlayerManager
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject var mediaArchive: MediaArchiveStore
     @EnvironmentObject var transcodeManager: MediaTranscodeManager
     @Environment(\.managedObjectContext) private var viewContext
@@ -54,8 +66,12 @@ struct CoinsView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiateWithoutColor
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.name, ascending: true)],
-        animation: .default)
+        animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
+
+    init(onShowChats: (() -> Void)? = nil) {
+        self.onShowChats = onShowChats
+    }
 
     private var activeEVMAddress: String {
         let watched = wallet.currentWalletAddress.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -70,6 +86,14 @@ struct CoinsView: View {
         marketService.seriesBySymbol["BTC"]?.currentPrice
     }
 
+    private var pricesBySymbol: [String: Double] {
+        var map: [String: Double] = [:]
+        for item in MarketDataService.catalog {
+            map[item.symbol] = marketService.seriesBySymbol[item.symbol]?.currentPrice ?? item.seedPrice
+        }
+        return map
+    }
+
     private var portfolioSummary: UnifiedPortfolioSummary {
         PortfolioBalanceAggregator.summarize(
             tokens: wallet.tokens,
@@ -77,7 +101,9 @@ struct CoinsView: View {
             bitcoinSats: bitcoinService.balance.totalSats,
             cashuSats: cashuService.totalBalanceSats,
             btcPriceUSD: btcSpotPriceUSD,
-            environment: wallet.networkEnvironment
+            environment: wallet.networkEnvironment,
+            plaidCashUSD: plaidService.totalCashUSD,
+            plaidInvestmentsUSD: plaidService.totalInvestmentsUSD
         )
     }
 
@@ -85,12 +111,18 @@ struct CoinsView: View {
         wallet.tokens.filter { $0.symbol.uppercased() != portfolioSummary.unifiedAssetSymbol }
     }
 
-    private static let balanceSplitSpring = Animation.spring(duration: 0.42, bounce: 0.14)
+    private static let balanceSplitSpring = OrchardMotion.snappy
     
     private var balanceHeader: some View {
         let appFont = appearance.getAppFont()
+        let isSimple = experienceMode.mode == .simple
+        let prices = pricesBySymbol
+        let simpleTotal = paperService.totalPortfolioValueUSD(pricesBySymbol: prices)
+        let simpleInvested = paperService.investedHoldingsValueUSD(pricesBySymbol: prices)
         let summary = portfolioSummary
-        let topDisplayAmount = isBalanceSplit ? summary.unifiedStablecoinUSD : summary.overallNetWorthUSD
+        let topDisplayAmount: Double = isSimple
+            ? (isBalanceSplit ? paperService.availableCashUSD : simpleTotal)
+            : (isBalanceSplit ? summary.liquidCashAndStablecoinsUSD : summary.overallNetWorthUSD)
 
         return VStack(spacing: 0) {
             Button {
@@ -106,8 +138,9 @@ struct CoinsView: View {
                         .multilineTextAlignment(.center)
                         .contentTransition(.numericText(value: topDisplayAmount))
                         .animation(Self.balanceSplitSpring, value: isBalanceSplit)
-                        .animation(.default, value: summary.overallNetWorthUSD)
-                        .animation(.default, value: summary.unifiedStablecoinUSD)
+                        .animation(OrchardMotion.snappy, value: summary.overallNetWorthUSD)
+                        .animation(OrchardMotion.snappy, value: summary.unifiedStablecoinUSD)
+                        .animation(OrchardMotion.snappy, value: simpleTotal)
 
                     if isBalanceSplit {
                         HStack(spacing: 5) {
@@ -120,7 +153,7 @@ struct CoinsView: View {
                                     .fill(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
                                     .frame(width: 5.5, height: 5.5)
                             }
-                            Text("Stablecoins")
+                            Text(isSimple ? "Available UBI Cash" : (summary.plaidCashUSD > 0 ? "Cash & Stablecoins" : "Stablecoins"))
                                 .font(.system(.caption, design: appFont).weight(.medium))
                                 .foregroundStyle(.secondary)
                         }
@@ -130,6 +163,10 @@ struct CoinsView: View {
                                 removal: .opacity.combined(with: .offset(y: -4))
                             )
                         )
+                    } else if !isSimple && summary.tradFiTotalUSD > 0 {
+                        Text("Abstracted Net Worth · Crypto + TradFi")
+                            .font(.system(.caption2, design: appFont).weight(.medium))
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -144,14 +181,15 @@ struct CoinsView: View {
                         isBalanceSplit = false
                     }
                 } label: {
+                    let secondAmount = isSimple ? simpleInvested : (summary.volatileAssetsUSD + summary.plaidInvestmentsUSD)
                     VStack(spacing: 3) {
-                        Text(wallet.formatCurrency(value: summary.volatileAssetsUSD))
+                        Text(wallet.formatCurrency(value: secondAmount))
                             .font(appearance.getBalanceFont(size: 34, weight: .bold))
                             .monospacedDigit()
                             .foregroundStyle(Color.appPrimary)
                             .multilineTextAlignment(.center)
-                            .contentTransition(.numericText(value: summary.volatileAssetsUSD))
-                            .animation(.default, value: summary.volatileAssetsUSD)
+                            .contentTransition(.numericText(value: secondAmount))
+                            .animation(OrchardMotion.snappy, value: secondAmount)
 
                         HStack(spacing: 5) {
                             if differentiateWithoutColor {
@@ -163,7 +201,9 @@ struct CoinsView: View {
                                     .fill(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
                                     .frame(width: 5.5, height: 5.5)
                             }
-                            Text("Bitcoin · Portfolio · eCash")
+                            Text(isSimple
+                                 ? "Simulated Investments (Bonds · ETFs · Crypto)"
+                                 : (summary.plaidInvestmentsUSD > 0 ? "Crypto · Brokerage · Retirement" : "Bitcoin · Portfolio · eCash"))
                                 .font(.system(.caption, design: appFont).weight(.medium))
                                 .foregroundStyle(.secondary)
                         }
@@ -182,7 +222,40 @@ struct CoinsView: View {
                 )
             }
 
-            if !wallets.isEmpty {
+            if isSimple {
+                Button {
+                    OrchardMotion.HapticStyle.light.fire()
+                    showUBIPaperSheet = true
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "graduationcap.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("Simulated UBI · Simple Mode")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .foregroundStyle(Color.appPrimary)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(
+                        (reduceTransparency || colorSchemeContrast == .increased)
+                            ? Color(uiColor: .secondarySystemGroupedBackground)
+                            : Color.primary.opacity(0.055),
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(
+                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
+                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
+                            )
+                    )
+                }
+                .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.96, haptic: nil))
+                .padding(.top, isBalanceSplit ? 10 : 6)
+            } else if !wallets.isEmpty {
                 Button {
                     OrchardMotion.HapticStyle.light.fire()
                     showStablecoinSheet = true
@@ -232,6 +305,14 @@ struct CoinsView: View {
             }
         }
         .animation(Self.balanceSplitSpring, value: isBalanceSplit)
+        .popoverTip(balanceNetWorthTip, arrowEdge: .top) { action in
+            if action.id == "learn-more" {
+                tipCoordinator.openLesson(id: "evolution-of-money", fromTourStep: 1)
+            } else {
+                balanceNetWorthTip.invalidate(reason: .actionPerformed)
+                tipCoordinator.advanceTour(from: 1)
+            }
+        }
     }
     
     private func sectionHeader(_ title: String) -> some View {
@@ -242,8 +323,7 @@ struct CoinsView: View {
     }
     
     var body: some View {
-        NavigationStack {
-            ZStack {
+        ZStack {
                 Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea()
                 
@@ -277,30 +357,50 @@ struct CoinsView: View {
                                     }
                                 )
                                 .padding(.horizontal, 16)
+                                .popoverTip(walletActionsTip, arrowEdge: .top) { action in
+                                    if action.id == "learn-more" {
+                                        tipCoordinator.openLesson(id: "digital-rails-payments", fromTourStep: 2)
+                                    } else {
+                                        walletActionsTip.invalidate(reason: .actionPerformed)
+                                        tipCoordinator.advanceTour(from: 2)
+                                    }
+                                }
                             }
 
                             VStack(spacing: 8) {
                                 Text("No wallets")
                                     .foregroundStyle(.secondary)
                                     .font(.system(.body, design: appearance.getAppFont()))
-                                Button(action: { showAddWalletView = true }, label: {
+                                Button(action: {
+                                    addWalletFinalTip.invalidate(reason: .actionPerformed)
+                                    tipCoordinator.advanceTour(from: 7)
+                                    showAddWalletView = true
+                                }, label: {
                                     Text("Add wallet")
                                         .font(.system(.headline, design: appearance.getAppFont()))
                                 })
                                 .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 20, verticalPadding: 10))
+                                .popoverTip(addWalletFinalTip, arrowEdge: .bottom) { action in
+                                    if action.id == "learn-more" {
+                                        tipCoordinator.openLesson(id: "first-wallet-readiness", fromTourStep: 7)
+                                    } else {
+                                        addWalletFinalTip.invalidate(reason: .actionPerformed)
+                                        tipCoordinator.completeTourAndOpenAddWallet()
+                                    }
+                                }
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
-                            .sheet(isPresented: $showAddWalletView) {
-                                NavigationStack { AddWalletView() }
-                                    .environmentObject(wallet)
-                                    .environmentObject(appearance)
-                                    .tint(appearance.getAppColor())
-                            }
 
                             HomeEcosystemOverviewSection()
                                 .environmentObject(wallet)
                                 .environmentObject(appearance)
+                                .padding(.horizontal, 16)
+
+                            portfolioSectionView
+                                .padding(.horizontal, 16)
+
+                            gallerySectionView
                                 .padding(.horizontal, 16)
                         }
                         .padding(.bottom, 24)
@@ -319,6 +419,14 @@ struct CoinsView: View {
                                     }
                                 )
                                 .padding(.horizontal, 16)
+                                .popoverTip(walletActionsTip, arrowEdge: .top) { action in
+                                    if action.id == "learn-more" {
+                                        tipCoordinator.openLesson(id: "digital-rails-payments", fromTourStep: 2)
+                                    } else {
+                                        walletActionsTip.invalidate(reason: .actionPerformed)
+                                        tipCoordinator.advanceTour(from: 2)
+                                    }
+                                }
                             }
 
                             HomeEcosystemOverviewSection()
@@ -326,168 +434,11 @@ struct CoinsView: View {
                                 .environmentObject(appearance)
                                 .padding(.horizontal, 16)
                             
-                            // Portfolio Section
-                            VStack(alignment: .leading, spacing: 6) {
-                                sectionHeader("Portfolio")
-                                
-                                if wallet.tokens.isEmpty && portfolioSummary.unifiedStablecoinUSD == 0 {
-                                    HStack {
-                                        Spacer()
-                                        Text("No crypto")
-                                            .foregroundStyle(.secondary)
-                                            .font(.system(.body, design: appearance.getAppFont()))
-                                            .padding(.vertical, 20)
-                                        Spacer()
-                                    }
-                                } else {
-                                    VStack(spacing: 2) {
-                                        UnifiedStablecoinPortfolioRow(
-                                            assetSymbol: portfolioSummary.unifiedAssetSymbol,
-                                            formattedAmount: wallet.formatCurrency(value: portfolioSummary.unifiedStablecoinUSD),
-                                            amountValue: portfolioSummary.unifiedStablecoinUSD,
-                                            gasSponsored: portfolioSummary.gasSponsorshipAvailable,
-                                            onSelect: { showStablecoinSheet = true }
-                                        )
+                            portfolioSectionView
+                                .padding(.horizontal, 16)
 
-                                        ForEach(nonUnifiedTokens) { token in
-                                            CryptoListItem(
-                                                token: token,
-                                                onSelect: { selectedToken = token }
-                                            )
-                                            .onDrag {
-                                                self.draggedToken = token
-                                                return NSItemProvider(object: token.id as NSString)
-                                            }
-                                            .onDrop(
-                                                of: [UTType.text],
-                                                delegate: PortfolioDropDelegate(
-                                                    targetToken: token,
-                                                    wallet: wallet,
-                                                    draggedToken: $draggedToken
-                                                )
-                                            )
-                                        }
-                                    }
-                                    .animation(.interactiveSpring(response: 0.28, dampingFraction: 0.82), value: wallet.tokens)
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            
-                            // Unified Gallery + Media Vault Section
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack(alignment: .center, spacing: 8) {
-                                    sectionHeader("Gallery")
-                                    Spacer()
-
-                                    Button {
-                                        OrchardMotion.HapticStyle.light.fire()
-                                        showImportSheet = true
-                                    } label: {
-                                        Label("Import", systemImage: "plus")
-                                            .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
-                                    }
-                                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
-
-                                    Button {
-                                        OrchardMotion.HapticStyle.light.fire()
-                                        showMediaVault = true
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Image(systemName: "film.stack")
-                                            Text("Vault")
-                                            if transcodeManager.activeJobsCount > 0 {
-                                                Text("\(transcodeManager.activeJobsCount)")
-                                                    .font(.system(size: 10, weight: .bold).monospacedDigit())
-                                                    .padding(.horizontal, 5)
-                                                    .padding(.vertical, 1)
-                                                    .background(
-                                                        SaltAccessiblePalette.prominentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast),
-                                                        in: Capsule()
-                                                    )
-                                                    .foregroundStyle(
-                                                        SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
-                                                    )
-                                            }
-                                        }
-                                        .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
-                                    }
-                                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
-                                }
-
-                                // Filter pills when local media exists
-                                if !mediaArchive.records.isEmpty {
-                                    ScrollView(.horizontal, showsIndicators: false) {
-                                        HStack(spacing: 6) {
-                                            ForEach(GalleryFilter.allCases) { filter in
-                                                let active = galleryFilter == filter
-                                                Button {
-                                                    OrchardMotion.HapticStyle.selection.fire()
-                                                    galleryFilter = filter
-                                                } label: {
-                                                    Text(filter.rawValue)
-                                                        .font(.system(size: 11.5, weight: .semibold, design: appearance.getAppFont()))
-                                                }
-                                                .buttonStyle(SaltSelectableChipButtonStyle(isSelected: active, appColor: appearance.currentAppColor, compact: true))
-                                            }
-                                        }
-                                    }
-                                }
-
-                                let filteredVaultRecords: [MediaArchiveRecord] = {
-                                    switch galleryFilter {
-                                    case .all, .vault: return mediaArchive.records
-                                    case .archived: return mediaArchive.records.filter(\.isArchived)
-                                    case .nfts: return []
-                                    }
-                                }()
-
-                                let showNFTs = (galleryFilter == .all || galleryFilter == .nfts)
-
-                                if wallet.loadingObjects && filteredVaultRecords.isEmpty {
-                                    HStack {
-                                        Spacer()
-                                        ProgressView()
-                                            .padding(.vertical, 24)
-                                        Spacer()
-                                    }
-                                } else if (!showNFTs || wallet.objects.isEmpty) && filteredVaultRecords.isEmpty {
-                                    HStack {
-                                        Spacer()
-                                        Text("No media objects yet — tap Import to add videos or audio.")
-                                            .foregroundStyle(.secondary)
-                                            .font(.system(.body, design: appearance.getAppFont()))
-                                            .multilineTextAlignment(.center)
-                                            .padding(.vertical, 24)
-                                        Spacer()
-                                    }
-                                } else {
-                                    LazyVGrid(columns: [
-                                        GridItem(.flexible(minimum: 40), spacing: 12),
-                                        GridItem(.flexible(minimum: 40), spacing: 12)
-                                    ], spacing: 12) {
-                                        ForEach(filteredVaultRecords) { record in
-                                            VaultGalleryGridItem(
-                                                record: record,
-                                                thumbnailURL: mediaArchive.resolvedThumbnailURL(for: record),
-                                                onPlay: {
-                                                    if let item = mediaArchive.mediaItem(for: record) {
-                                                        mediaPlayer.play(item, queue: mediaArchive.playableMediaItems, autoExpand: true)
-                                                    }
-                                                },
-                                                onEncode: { transcodeRecord = record },
-                                                onDelete: { mediaArchive.delete(record) }
-                                            )
-                                        }
-
-                                        if showNFTs {
-                                            ForEach(wallet.objects) { object in
-                                                ObjectGridItem(object: object)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 16)
+                            gallerySectionView
+                                .padding(.horizontal, 16)
                         }
                         .padding(.bottom, 24)
                     }
@@ -565,6 +516,31 @@ struct CoinsView: View {
                     .tint(appearance.getAppColor())
                     .fontDesign(appearance.getAppFont())
             }
+            .sheet(isPresented: $showUBIPaperSheet) {
+                UBIPaperTradingSheet()
+                    .environmentObject(appearance)
+                    .tint(appearance.getAppColor())
+                    .fontDesign(appearance.getAppFont())
+            }
+            .sheet(isPresented: $showPlaidLinkSheet) {
+                PlaidLinkAccountsSheet()
+                    .environmentObject(appearance)
+                    .tint(appearance.getAppColor())
+                    .fontDesign(appearance.getAppFont())
+            }
+            .sheet(isPresented: $showAddWalletView) {
+                NavigationStack { AddWalletView(showsDismissButton: true) }
+                    .environmentObject(wallet)
+                    .environmentObject(appearance)
+                    .environment(\.managedObjectContext, viewContext)
+                    .tint(appearance.getAppColor())
+            }
+            .onChange(of: tipCoordinator.showAddWalletFromTour) { _, shouldOpen in
+                if shouldOpen {
+                    tipCoordinator.showAddWalletFromTour = false
+                    showAddWalletView = true
+                }
+            }
             .task(id: balanceRefreshKey) {
                 await stablecoinService.refreshUnifiedBalance(
                     address: activeEVMAddress,
@@ -581,31 +557,315 @@ struct CoinsView: View {
             }
             .onChange(of: activeTab) { _, newTab in
                 lastWalletTabRaw = newTab.rawValue
+        }
+        .toolbarBackgroundVisibility(.hidden, for: .tabBar)
+        .tipViewStyle(SaltTipViewStyle(appColor: appearance.currentAppColor, appFont: appearance.getAppFont()))
+    }
+
+    // MARK: - Portfolio & Gallery Sections
+
+    @ViewBuilder
+    private var portfolioSectionView: some View {
+        let appFont = appearance.getAppFont()
+        let appColor = appearance.currentAppColor
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                sectionHeader("Portfolio")
+                Spacer()
+                if !wallets.isEmpty {
+                    Button {
+                        addWalletFinalTip.invalidate(reason: .actionPerformed)
+                        tipCoordinator.advanceTour(from: 7)
+                        showAddWalletView = true
+                    } label: {
+                        Label("Add Wallet", systemImage: "plus")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
+                    .popoverTip(addWalletFinalTip, arrowEdge: .bottom) { action in
+                        if action.id == "learn-more" {
+                            tipCoordinator.openLesson(id: "first-wallet-readiness", fromTourStep: 7)
+                        } else {
+                            addWalletFinalTip.invalidate(reason: .actionPerformed)
+                            tipCoordinator.completeTourAndOpenAddWallet()
+                        }
+                    }
+                }
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showActivityView.toggle() }, label: { Image(systemName: "text.page").font(.headline) })
-                        .sheet(isPresented: $showActivityView) {
-                            ActivityView()
-                                .environmentObject(wallet)
-                                .environmentObject(appearance)
-                        }
+
+            TipView(portfolioEducationTip, arrowEdge: .top) { action in
+                if action.id == "learn-more" {
+                    tipCoordinator.openLesson(id: SaltCurriculumCatalog.portfolioLessonID, fromTourStep: 5)
+                } else {
+                    portfolioEducationTip.invalidate(reason: .actionPerformed)
+                    tipCoordinator.advanceTour(from: 5)
                 }
-                
-                if #available(iOS 26.0, *) {
-                    ToolbarSpacer(.fixed, placement: .navigationBarTrailing)
+            }
+            .tipViewStyle(
+                SaltTipViewStyle(
+                    appColor: appColor,
+                    appFont: appFont,
+                    isInlineCard: true,
+                    onClose: {
+                        tipCoordinator.advanceTour(from: 5)
+                    }
+                )
+            )
+
+            // Salt Academy quick-access banner
+            Button {
+                tipCoordinator.showAcademyHub = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "medal.fill")
+                        .font(.title3)
+                        .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appColor == .monochrome ? .indigo : appColor, scheme: colorScheme, contrast: colorSchemeContrast))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Salt Academy · \(academyStore.availablePoints) pts")
+                            .font(.system(.subheadline, design: appFont).weight(.bold))
+                            .foregroundStyle(Color.appPrimary)
+                        Text("\(academyStore.earnedMedals.count)/\(SaltCurriculumCatalog.allMedals.count) NFT Medals redeemed · Free lessons")
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
                 }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button(action: { showSettingsView.toggle() }, label: { Image(systemName: "gear").font(.headline) })
-                        .sheet(isPresented: $showSettingsView) {
-                            SettingsView(showSettingsView: $showSettingsView)
-                                .environmentObject(wallet)
-                                .environmentObject(appearance)
-                                .environmentObject(mediaArchive)
-                                .environmentObject(mediaPlayer)
-                                .environment(\.managedObjectContext, viewContext)
+                .padding(12)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            // Simple Mode UBI Paper Portfolio Card
+            if experienceMode.mode == .simple {
+                let prices = pricesBySymbol
+                Button {
+                    showUBIPaperSheet = true
+                } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "graduationcap.fill")
+                            .font(.title3)
+                            .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: .blue, scheme: colorScheme, contrast: colorSchemeContrast))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("UBI Paper Portfolio · Cycle #\(paperService.cycleNumber)")
+                                .font(.system(.subheadline, design: appFont).weight(.bold))
+                                .foregroundStyle(Color.appPrimary)
+                            Text("Cash: \(wallet.formatCurrency(value: paperService.availableCashUSD)) · \(paperService.positions.count) holdings")
+                                .font(.system(.caption2, design: appFont))
+                                .foregroundStyle(.secondary)
                         }
+                        Spacer()
+                        Text(wallet.formatCurrency(value: paperService.totalPortfolioValueUSD(pricesBySymbol: prices)))
+                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .foregroundStyle(Color.appPrimary)
+                            .monospacedDigit()
+                    }
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Plaid Traditional Finance Card
+            Button {
+                showPlaidLinkSheet = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "building.columns.fill")
+                        .font(.title3)
+                        .foregroundStyle(SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(plaidService.accounts.isEmpty ? "Link Bank or Brokerage (Plaid)" : "Traditional Finance (\(plaidService.institutions.count) linked)")
+                            .font(.system(.subheadline, design: appFont).weight(.bold))
+                            .foregroundStyle(Color.appPrimary)
+                        Text(plaidService.accounts.isEmpty ? "Add checking, savings, ETFs & bonds to your Net Worth" : "Cash & securities synced via Plaid")
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if plaidService.totalTradFiUSD > 0 {
+                        Text(wallet.formatCurrency(value: plaidService.totalTradFiUSD))
+                            .font(.system(.subheadline, design: .rounded).weight(.bold))
+                            .foregroundStyle(Color.appPrimary)
+                            .monospacedDigit()
+                    } else {
+                        Image(systemName: "plus.circle")
+                            .foregroundStyle(appearance.getAppColor())
+                    }
+                }
+                .padding(12)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
+
+            // On-chain Crypto & Unified Stablecoins
+            if !wallets.isEmpty {
+                if wallet.tokens.isEmpty && portfolioSummary.unifiedStablecoinUSD == 0 {
+                    HStack {
+                        Spacer()
+                        Text("No crypto")
+                            .foregroundStyle(.secondary)
+                            .font(.system(.body, design: appFont))
+                            .padding(.vertical, 16)
+                        Spacer()
+                    }
+                } else {
+                    VStack(spacing: 2) {
+                        UnifiedStablecoinPortfolioRow(
+                            assetSymbol: portfolioSummary.unifiedAssetSymbol,
+                            formattedAmount: wallet.formatCurrency(value: portfolioSummary.unifiedStablecoinUSD),
+                            amountValue: portfolioSummary.unifiedStablecoinUSD,
+                            gasSponsored: portfolioSummary.gasSponsorshipAvailable,
+                            onSelect: { showStablecoinSheet = true }
+                        )
+
+                        ForEach(nonUnifiedTokens) { token in
+                            CryptoListItem(
+                                token: token,
+                                onSelect: { selectedToken = token }
+                            )
+                            .onDrag {
+                                self.draggedToken = token
+                                return NSItemProvider(object: token.id as NSString)
+                            }
+                            .onDrop(
+                                of: [UTType.text],
+                                delegate: PortfolioDropDelegate(
+                                    targetToken: token,
+                                    wallet: wallet,
+                                    draggedToken: $draggedToken
+                                )
+                            )
+                        }
+                    }
+                    .animation(OrchardMotion.snappy, value: wallet.tokens)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var gallerySectionView: some View {
+        let allGalleryNFTs = academyStore.earnedMedalAssets + wallet.objects
+        let filteredVaultRecords: [MediaArchiveRecord] = {
+            switch galleryFilter {
+            case .all, .vault: return mediaArchive.records
+            case .archived: return mediaArchive.records.filter(\.isArchived)
+            case .nfts: return []
+            }
+        }()
+        let showNFTs = (galleryFilter == .all || galleryFilter == .nfts)
+
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                sectionHeader("Gallery")
+                    .popoverTip(galleryMedalsTip, arrowEdge: .top) { action in
+                        if action.id == "learn-more" {
+                            tipCoordinator.openLesson(id: "nfts-deeds-medals", fromTourStep: 6)
+                        } else {
+                            galleryMedalsTip.invalidate(reason: .actionPerformed)
+                            tipCoordinator.advanceTour(from: 6)
+                        }
+                    }
+                Spacer()
+
+                Button {
+                    OrchardMotion.HapticStyle.light.fire()
+                    showImportSheet = true
+                } label: {
+                    Label("Import", systemImage: "plus")
+                        .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
+                }
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
+
+                Button {
+                    OrchardMotion.HapticStyle.light.fire()
+                    showMediaVault = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "film.stack")
+                        Text("Vault")
+                        if transcodeManager.activeJobsCount > 0 {
+                            Text("\(transcodeManager.activeJobsCount)")
+                                .font(.system(size: 10, weight: .bold).monospacedDigit())
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(
+                                    SaltAccessiblePalette.prominentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast),
+                                    in: Capsule()
+                                )
+                                .foregroundStyle(
+                                    SaltAccessiblePalette.onProminentFill(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast)
+                                )
+                        }
+                    }
+                    .font(.system(.caption, design: appearance.getAppFont()).weight(.semibold))
+                }
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 5, minHeight: 30))
+            }
+
+            if !mediaArchive.records.isEmpty || !academyStore.earnedMedalAssets.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(GalleryFilter.allCases) { filter in
+                            let active = galleryFilter == filter
+                            Button {
+                                OrchardMotion.HapticStyle.selection.fire()
+                                galleryFilter = filter
+                            } label: {
+                                Text(filter.rawValue)
+                                    .font(.system(size: 11.5, weight: .semibold, design: appearance.getAppFont()))
+                            }
+                            .buttonStyle(SaltSelectableChipButtonStyle(isSelected: active, appColor: appearance.currentAppColor, compact: true))
+                        }
+                    }
+                }
+            }
+
+            if wallet.loadingObjects && filteredVaultRecords.isEmpty && allGalleryNFTs.isEmpty {
+                HStack {
+                    Spacer()
+                    ProgressView()
+                        .padding(.vertical, 24)
+                    Spacer()
+                }
+            } else if (!showNFTs || allGalleryNFTs.isEmpty) && filteredVaultRecords.isEmpty {
+                HStack {
+                    Spacer()
+                    Text("No media objects yet — tap Import to add videos or audio, or earn Salt Academy Medals.")
+                        .foregroundStyle(.secondary)
+                        .font(.system(.body, design: appearance.getAppFont()))
+                        .multilineTextAlignment(.center)
+                        .padding(.vertical, 24)
+                    Spacer()
+                }
+            } else {
+                LazyVGrid(columns: [
+                    GridItem(.flexible(minimum: 40), spacing: 12),
+                    GridItem(.flexible(minimum: 40), spacing: 12)
+                ], spacing: 12) {
+                    ForEach(filteredVaultRecords) { record in
+                        VaultGalleryGridItem(
+                            record: record,
+                            thumbnailURL: mediaArchive.resolvedThumbnailURL(for: record),
+                            onPlay: {
+                                if let item = mediaArchive.mediaItem(for: record) {
+                                    mediaPlayer.play(item, queue: mediaArchive.playableMediaItems, autoExpand: true)
+                                }
+                            },
+                            onEncode: { transcodeRecord = record },
+                            onDelete: { mediaArchive.delete(record) }
+                        )
+                    }
+
+                    if showNFTs {
+                        ForEach(allGalleryNFTs) { object in
+                            ObjectGridItem(object: object)
+                        }
+                    }
                 }
             }
         }
@@ -750,7 +1010,7 @@ private struct PortfolioDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) {
         guard let draggedToken, draggedToken.id != targetToken.id else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.82)) {
+        withAnimation(OrchardMotion.snappy) {
             wallet.reorderToken(dragged: draggedToken, target: targetToken)
         }
     }
@@ -821,7 +1081,7 @@ private struct UnifiedStablecoinPortfolioRow: View {
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .contentTransition(.numericText(value: amountValue))
-                            .animation(.default, value: amountValue)
+                            .animation(OrchardMotion.snappy, value: amountValue)
 
                         Text("· Multi-Chain")
                             .font(.system(.caption, design: appFont))

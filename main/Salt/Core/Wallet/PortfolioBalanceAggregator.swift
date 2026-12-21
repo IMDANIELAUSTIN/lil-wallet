@@ -16,10 +16,20 @@ struct UnifiedPortfolioSummary: Equatable, Sendable {
     let nonStablecoinPortfolioUSD: Double
     let bitcoinUSD: Double
     let cashuUSD: Double
+    let plaidCashUSD: Double
+    let plaidInvestmentsUSD: Double
     let unifiedAssetSymbol: String
     let isUnifiedGatewayLive: Bool
     let gasSponsorshipAvailable: Bool
     let effectiveChainBreakdowns: [StablecoinChainBreakdownDTO]
+
+    var tradFiTotalUSD: Double {
+        plaidCashUSD + plaidInvestmentsUSD
+    }
+
+    var liquidCashAndStablecoinsUSD: Double {
+        unifiedStablecoinUSD + plaidCashUSD
+    }
 }
 
 enum PortfolioBalanceAggregator {
@@ -53,7 +63,9 @@ enum PortfolioBalanceAggregator {
         bitcoinSats: UInt64,
         cashuSats: UInt64,
         btcPriceUSD: Double?,
-        environment: SaltNetworkEnvironment
+        environment: SaltNetworkEnvironment,
+        plaidCashUSD: Double = 0,
+        plaidInvestmentsUSD: Double = 0
     ) -> UnifiedPortfolioSummary {
         let rawAsset = unifiedBalance.asset.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let assetSymbol = rawAsset.isEmpty ? "USDC" : rawAsset
@@ -75,7 +87,9 @@ enum PortfolioBalanceAggregator {
         let cashuUSD = satsToUSD(sats: cashuSats, btcPriceUSD: effectiveBTCPrice)
 
         let volatileAssetsUSD = nonStablecoinPortfolioUSD + bitcoinUSD + cashuUSD
-        let overallNetWorthUSD = effectiveStablecoinUSD + volatileAssetsUSD
+        let safePlaidCash = (plaidCashUSD.isFinite && plaidCashUSD > 0) ? plaidCashUSD : 0
+        let safePlaidInvestments = (plaidInvestmentsUSD.isFinite && plaidInvestmentsUSD > 0) ? plaidInvestmentsUSD : 0
+        let overallNetWorthUSD = effectiveStablecoinUSD + volatileAssetsUSD + safePlaidCash + safePlaidInvestments
 
         let effectiveBreakdowns: [StablecoinChainBreakdownDTO]
         if isLive {
@@ -116,6 +130,8 @@ enum PortfolioBalanceAggregator {
             nonStablecoinPortfolioUSD: nonStablecoinPortfolioUSD,
             bitcoinUSD: bitcoinUSD,
             cashuUSD: cashuUSD,
+            plaidCashUSD: safePlaidCash,
+            plaidInvestmentsUSD: safePlaidInvestments,
             unifiedAssetSymbol: assetSymbol,
             isUnifiedGatewayLive: isLive,
             gasSponsorshipAvailable: unifiedBalance.gasSponsorshipAvailable,

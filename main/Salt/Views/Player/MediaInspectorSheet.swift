@@ -2,11 +2,11 @@
 //  MediaInspectorSheet.swift
 //  Salt
 //
-//  VLC / Infuse / DAAPlay-grade Now Playing Inspector drawer:
+//  Advanced Now Playing Inspector drawer:
 //  - Audio & Subtitle Track switching
 //  - Aspect Ratio & Playback Engine selection
-//  - Dolby Atmos / Dolby DAAPlay Expert Controls (Virtualizer, Endpoint, Dialog Enhancement, ORL)
-//  - Live Stats for Nerds (VideoToolbox HW vs ARM64 NEON, Dolby Vision profile/RPU, Bitrate)
+//  - System audio route details
+//  - Live Stats for Nerds (VideoToolbox HW vs ARM64 NEON, HDR metadata, Bitrate)
 //
 
 import SwiftUI
@@ -22,7 +22,6 @@ struct MediaInspectorSheet: View {
     var body: some View {
         let appFont = appearance.getAppFont()
         let telemetry = playerManager.telemetry
-        let daaStatus = playerManager.dolbyAC4Engine.status
 
         NavigationStack {
             List {
@@ -98,33 +97,10 @@ struct MediaInspectorSheet: View {
                     Toggle("Prefer FFmpeg Engine", isOn: $playerManager.preferFFmpegEngine)
                 }
 
-                // MARK: - Dolby Atmos & DAAPlay Expert Controls
-                Section {
+                Section("System Audio") {
                     infoRow("Output Endpoint", value: playerManager.dolbyAudioSystem.endpoint.rawValue)
                     infoRow("Audio Port", value: playerManager.dolbyAudioSystem.outputPortName.isEmpty ? "System Default" : playerManager.dolbyAudioSystem.outputPortName)
                     infoRow("OS Spatial Audio", value: playerManager.dolbyAudioSystem.isOSSpatialAudioEnabled ? "Active" : "Off")
-                    infoRow("Dolby DAA SDK", value: daaStatus.isSDKInstalled ? "v\(daaStatus.daaVersion) Active" : "Standby (Pending License Drop-In)")
-
-                    Toggle("Dolby Binaural Virtualizer", isOn: Binding(
-                        get: { playerManager.dolbyAC4Engine.isVirtualized },
-                        set: { playerManager.dolbyAC4Engine.isVirtualized = $0 }
-                    ))
-
-                    Stepper(
-                        "Dialog Enhancement: +\(playerManager.dolbyAC4Engine.dialogEnhancementDB) dB",
-                        value: Binding(
-                            get: { playerManager.dolbyAC4Engine.dialogEnhancementDB },
-                            set: { playerManager.dolbyAC4Engine.dialogEnhancementDB = $0 }
-                        ),
-                        in: 0...12
-                    )
-
-                    infoRow("Output Reference Level", value: "-16 LKFS")
-                    infoRow("DAA Algorithmic Latency", value: "\(daaStatus.latencySamples) samples (Zeroed)")
-                } header: {
-                    Text("Dolby Atmos & DAAPlay")
-                } footer: {
-                    Text(daaStatus.statusMessage)
                 }
 
                 // MARK: - Live Technical Stats for Nerds
@@ -133,7 +109,7 @@ struct MediaInspectorSheet: View {
                     infoRow("Video Decoder", value: telemetry.videoDecoderLabel)
                     infoRow("Decode Path", value: telemetry.isHardwareVideoDecode ? "Apple Silicon Hardware" : "ARM64 NEON / Software")
                     infoRow("Dynamic Range / HDR", value: telemetry.hdrActiveLabel)
-                    infoRow("Dolby Vision RPU", value: telemetry.dolbyVisionRPUActive ? "Active" : "None")
+                    infoRow("Dynamic HDR Metadata", value: telemetry.dolbyVisionRPUActive ? "Present" : "None")
                     infoRow("Audio Decoder", value: telemetry.audioDecoderLabel)
                     infoRow("Audio Output", value: "\(telemetry.audioSampleRateHz) Hz · \(telemetry.audioChannels)ch")
                     if telemetry.currentFPS > 0 {

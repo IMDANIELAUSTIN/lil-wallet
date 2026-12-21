@@ -3,7 +3,7 @@
 //  Salt
 //
 //  Dedicated Plex / VLC-class local Media Vault & Archive manager:
-//  search, codec/HDR/Dolby filtering, live transcode queue banner,
+//  search, codec/HDR filtering, live transcode queue banner,
 //  storage summary, archival management, and instant playback.
 //
 
@@ -13,13 +13,12 @@ struct MediaVaultView: View {
     enum VaultFilter: String, CaseIterable, Identifiable {
         case all = "All"
         case archived = "Archived"
-        case dolbyVision = "Dolby Vision"
-        case dolbyAtmos = "Dolby Atmos"
+        case dolbyVision = "Dynamic HDR"
+        case dolbyAtmos = "Spatial Audio"
         case av1 = "AV1"
         case vp9 = "VP9"
         case vvc = "VVC"
         case av2 = "AV2"
-        case ac4 = "AC-4"
 
         var id: String { rawValue }
     }
@@ -55,7 +54,6 @@ struct MediaVaultView: View {
             case .vp9: return record.metadata.primaryVideoCodec == .vp9
             case .vvc: return record.metadata.primaryVideoCodec == .vvc
             case .av2: return record.metadata.primaryVideoCodec == .av2
-            case .ac4: return record.metadata.hasAC4Track
             }
         }
     }
@@ -139,7 +137,7 @@ struct MediaVaultView: View {
                             .foregroundStyle(.secondary)
                         Text("No matching media in Vault")
                             .font(.system(.headline, design: appFont))
-                        Text("Import MP4, MOV, MKV, WebM, AV1, AV2, VVC, VP9, Dolby Vision, or AC-4 files from Files, Photos, or direct stream URLs.")
+                        Text("Import MP4, MOV, MKV, WebM, AV1, AV2, VVC, VP9, or HDR files from Files, Photos, or direct stream URLs.")
                             .font(.system(.caption, design: appFont))
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -220,7 +218,7 @@ struct MediaVaultView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .searchable(text: $searchText, prompt: "Search titles, codecs, Dolby Vision...")
+        .searchable(text: $searchText, prompt: "Search titles, codecs, HDR...")
         .navigationTitle("Media Vault")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

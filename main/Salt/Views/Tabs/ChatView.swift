@@ -20,27 +20,17 @@ struct PinnedConversation: Identifiable, Hashable {
 struct ChatView: View {
     @Binding var activeTab: Int
     @Binding var isAtRoot: Bool
-    @State private var showActivityView = false
-    @State private var showSettingsView = false
     @State private var pinnedConversations: [PinnedConversation] = CommandLine.arguments.contains("-testFavorites") ? PinnedConversation.sampleFavorites : []
-    @State private var navigationPath: [ChatCategory] = {
-        if CommandLine.arguments.contains("-openCategoryKnownSenders") {
-            return [.knownSenders]
-        } else if CommandLine.arguments.contains("-openCategoryUnknownSenders") {
-            return [.unknownSenders]
-        } else if CommandLine.arguments.contains("-openCategoryUnreadChats") {
-            return [.unreadChats]
-        } else if CommandLine.arguments.contains("-openCategoryArchivedMessages") {
-            return [.archivedMessages]
-        } else if CommandLine.arguments.contains("-openCategoryAllChats") {
-            return [.allChats]
-        }
-        return []
-    }()
+    @Binding private var navigationPath: [ChatCategory]
     
-    init(activeTab: Binding<Int>, isAtRoot: Binding<Bool> = .constant(true)) {
+    init(
+        activeTab: Binding<Int>,
+        isAtRoot: Binding<Bool> = .constant(true),
+        navigationPath: Binding<[ChatCategory]> = .constant([])
+    ) {
         self._activeTab = activeTab
         self._isAtRoot = isAtRoot
+        self._navigationPath = navigationPath
     }
     
     @EnvironmentObject var wallet: Wallet
@@ -90,8 +80,7 @@ struct ChatView: View {
     }
     
     var body: some View {
-        NavigationStack(path: $navigationPath) {
-            ZStack {
+        ZStack {
                 Color(uiColor: .systemGroupedBackground)
                     .ignoresSafeArea()
                 
@@ -204,10 +193,11 @@ struct ChatView: View {
                     .padding(.bottom, 32)
                 }
             }
-            .navigationTitle("Chat")
-            .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: ChatCategory.self) { category in
-                ChatCategoryListView(category: category, threads: $threads)
+                ChatCategoryListView(
+                    category: category,
+                    threads: $threads
+                )
                     .environmentObject(wallet)
                     .environmentObject(appearance)
                     .environment(\.managedObjectContext, viewContext)
@@ -225,50 +215,25 @@ struct ChatView: View {
                         .environment(\.managedObjectContext, viewContext)
                 }
             }
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        showActivityView.toggle()
-                    } label: {
-                        Image(systemName: "text.page")
-                            .font(.headline)
-                            .foregroundStyle(Color.appPrimary)
-                    }
-                    .sheet(isPresented: $showActivityView) {
-                        ActivityView()
-                            .environmentObject(wallet)
-                            .environmentObject(appearance)
-                    }
-                }
-                
-                if #available(iOS 26.0, *) {
-                    ToolbarSpacer(.fixed, placement: .navigationBarTrailing)
-                }
-                
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        showSettingsView.toggle()
-                    } label: {
-                        Image(systemName: "gear")
-                            .font(.headline)
-                            .foregroundStyle(Color.appPrimary)
-                    }
-                    .sheet(isPresented: $showSettingsView) {
-                        SettingsView(showSettingsView: $showSettingsView)
-                            .environmentObject(wallet)
-                            .environmentObject(appearance)
-                            .environment(\.managedObjectContext, viewContext)
-                    }
-                }
-            }
-        }
         .fontDesign(appearance.getAppFont())
         .onAppear {
+            if navigationPath.isEmpty {
+                navigationPath = initialNavigationPathFromLaunchArguments
+            }
             isAtRoot = currentlyAtRoot
         }
         .onChange(of: currentlyAtRoot) { _, newValue in
             isAtRoot = newValue
         }
+    }
+
+    private var initialNavigationPathFromLaunchArguments: [ChatCategory] {
+        if CommandLine.arguments.contains("-openCategoryAllChats") { return [.allChats] }
+        if CommandLine.arguments.contains("-openCategoryKnownSenders") { return [.knownSenders] }
+        if CommandLine.arguments.contains("-openCategoryUnknownSenders") { return [.unknownSenders] }
+        if CommandLine.arguments.contains("-openCategoryUnreadChats") { return [.unreadChats] }
+        if CommandLine.arguments.contains("-openCategoryArchivedMessages") { return [.archivedMessages] }
+        return []
     }
     
     private var rowDivider: some View {
@@ -298,7 +263,7 @@ struct ChatView: View {
                     .font(.system(.body, design: appearance.getAppFont()))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText(value: Double(count)))
-                    .animation(.default, value: count)
+                    .animation(OrchardMotion.snappy, value: count)
                 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold, design: appearance.getAppFont()))

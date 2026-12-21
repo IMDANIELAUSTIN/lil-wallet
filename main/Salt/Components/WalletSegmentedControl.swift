@@ -15,6 +15,17 @@ enum WalletTab: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var id: String { rawValue }
 
+    var title: String {
+        switch self {
+        case .qrCode:
+            return "Receive"
+        case .receive:
+            return "Add Money"
+        default:
+            return rawValue
+        }
+    }
+
     var icon: String {
         switch self {
         case .pay:
@@ -47,21 +58,16 @@ struct WalletSegmentedControl: View {
                     if reduceMotion {
                         selectedTab = tab
                     } else {
-                        OrchardMotion.perform(.selection, animation: .spring(duration: 0.3, bounce: 0)) {
+                        OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
                             selectedTab = tab
                         }
                     }
                     onSelect(tab)
                 } label: {
                     VStack(spacing: 3) {
-                        if tab == .qrCode {
-                            Image(systemName: "qrcode")
-                                .font(.system(size: 20, weight: .semibold))
-                        } else {
-                            Text(tab.rawValue)
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-                        }
+                        Text(tab.title)
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
 
                         if isSelected && differentiateWithoutColor {
                             Capsule(style: .continuous)
@@ -112,11 +118,11 @@ struct WalletSegmentedControl: View {
                     .modifier(OptionalGlassCapsuleModifier(useGlass: !reduceTransparency))
                 }
                 .buttonStyle(TactileButtonStyle(isStatic: false, haptic: nil))
-                .accessibilityLabel(tab == .qrCode ? "Receive by QR code" : tab.rawValue)
+                .accessibilityLabel(tab == .qrCode ? "Receive by QR code" : tab.title)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .animation(reduceMotion ? nil : .spring(duration: 0.3, bounce: 0), value: selectedTab)
+        .animation(reduceMotion ? nil : OrchardMotion.snappy, value: selectedTab)
     }
 
     private var unselectedFill: Color {

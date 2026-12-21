@@ -53,7 +53,6 @@ protocol MediaPlaybackBackend: AnyObject {
 enum PlaybackRouteChoice: Sendable {
     case nativeAVPlayer
     case ffmpegSampleBuffer(preferHardware: Bool)
-    case dolbyAC4Hybrid(useFFmpegVideo: Bool)
 }
 
 enum PlaybackEngineRouter {
@@ -63,19 +62,6 @@ enum PlaybackEngineRouter {
         forceFFmpeg: Bool = false,
         capabilities: HardwareCodecCapabilityReport = .probeCurrentDevice()
     ) -> PlaybackRouteChoice {
-        // 1. Dolby AC-4 (standalone .ac4, sidecar .ac4, or AC-4 track inside MP4/MKV)
-        if item.ac4SidecarURL != nil
-            || item.streamURL.pathExtension.lowercased() == "ac4"
-            || metadata?.hasAC4Track == true {
-            let needsFFmpegVideo: Bool = {
-                guard let meta = metadata, let vCodec = meta.primaryVideoCodec else {
-                    return !ContainerFormat.infer(fromExtension: item.streamURL.pathExtension).isAppleNativeContainer
-                }
-                return !isAppleAVPlayerVideoCompatible(container: meta.container, codec: vCodec, hdr: meta.hdrDynamicRange, capabilities: capabilities)
-            }()
-            return .dolbyAC4Hybrid(useFFmpegVideo: needsFFmpegVideo)
-        }
-
         if forceFFmpeg {
             return .ffmpegSampleBuffer(preferHardware: true)
         }

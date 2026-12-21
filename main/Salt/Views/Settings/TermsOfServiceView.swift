@@ -47,6 +47,13 @@ struct TermsOfServiceView: View {
             """
             To the maximum extent permitted by applicable law, Salt and its contributors shall not be liable for indirect, incidental, special, consequential, or punitive damages resulting from your use of the app. These Terms are governed by the laws of the State of California and the United States of America.
             """
+        ),
+        (
+            "play.rectangle.on.rectangle.fill",
+            "6. Open-Source Media Engine (FFmpeg / LGPL)",
+            """
+            Salt incorporates FFmpeg 9.0.2 (LGPL v2.1 or later) and FFmpegKitNext 9.0.2 (LGPL v3.0) as dynamic XCFrameworks with GPL-only and nonfree components disabled. Matching Salt source revisions, license texts, and relinking instructions accompany every release and are accessible in Settings ▸ Acknowledgements ▸ FFmpeg 9 Legal & Source. Nothing in these Terms prohibits reverse engineering for debugging modifications to LGPL-covered libraries.
+            """
         )
     ]
 

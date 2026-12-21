@@ -9,11 +9,15 @@ import SwiftUI
 import CoreData
 
 struct ContentView: View {
-    @State var activeTab = CommandLine.arguments.contains("-openChatTab") ? 2 : 0
-    @State private var lastNonProminentTab = 0
+    @State private var activeTab = 0
     @State private var showScanSheet = false
-    @State private var isChatAtRoot = true
-    @State private var lastTabSwipeTime: Date = .distantPast
+    @State private var showActivityView = CommandLine.arguments.contains("-openActivity")
+    @State private var showSettingsView = CommandLine.arguments.contains("-openSettings")
+    @State private var showNewChatSheet = false
+    @State private var chatNavigationPath: [ChatCategory] = []
+    @State private var chatPanel = EdgeRevealStore(
+        isPresented: CommandLine.arguments.contains("-openChatTab")
+    )
     @State private var playerConfig = PlayerContainerConfig()
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
@@ -26,45 +30,31 @@ struct ContentView: View {
     @State private var incomingMoneyOrderURL: URL?
     @State private var incomingPayCardPayload: MultiAddressPayCardPayload?
     @State private var timeRemaining = 3
+    @AppStorage("salt.onboarding.completed.v1") private var onboardingCompleted = false
+    @State private var tipCoordinator = SaltTipCoordinator.shared
     
-    private let minDragTranslationForSwipe: CGFloat = 50
-    private let minPredictedTranslationForSwipe: CGFloat = 120
-    
-    private var tabSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 16, coordinateSpace: .local)
-            .onEnded { value in
-                handleHorizontalSwipe(
-                    translation: value.translation,
-                    predictedEndTranslation: value.predictedEndTranslation
-                )
-            }
+    private func presentChats() {
+        chatPanel.present()
     }
-    
-    private func handleHorizontalSwipe(translation: CGSize, predictedEndTranslation: CGSize) {
-        guard !playerConfig.attachExpandedPlayer else { return }
-        let now = Date()
-        guard now.timeIntervalSince(lastTabSwipeTime) > 0.25 else { return }
-        
-        let horizontal = translation.width
-        let vertical = translation.height
-        let predictedHorizontal = predictedEndTranslation.width
-        
-        guard abs(horizontal) > abs(vertical) * 1.5 else { return }
-        guard abs(horizontal) > minDragTranslationForSwipe || abs(predictedHorizontal) > minPredictedTranslationForSwipe else { return }
-        
-        if horizontal < 0 && activeTab == 0 {
-            lastTabSwipeTime = now
-            UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.86)) {
-                activeTab = 2
+
+    private var homeContent: some View {
+        CoinsView(onShowChats: presentChats)
+            .environmentObject(wallet)
+            .environmentObject(mediaPlayer)
+            .environment(\.managedObjectContext, viewContext)
+            .edgeRevealPanel(
+                store: chatPanel,
+                configuration: .fullScreenNavigation
+            ) {
+                ChatView(
+                    activeTab: .constant(0),
+                    navigationPath: $chatNavigationPath
+                )
+                    .environmentObject(wallet)
+                    .environmentObject(appearance)
+                    .environmentObject(mediaPlayer)
+                    .environment(\.managedObjectContext, viewContext)
             }
-        } else if horizontal > 0 && activeTab == 2 && isChatAtRoot {
-            lastTabSwipeTime = now
-            UISelectionFeedbackGenerator().selectionChanged()
-            withAnimation(.interactiveSpring(response: 0.28, dampingFraction: 0.86)) {
-                activeTab = 0
-            }
-        }
     }
 
     private func currentWindowSize() -> CGSize {
@@ -115,46 +105,26 @@ struct ContentView: View {
                         .foregroundStyle(appearance.getAppColor())
                     Spacer()
                 }
+            } else if !onboardingCompleted && !CommandLine.arguments.contains("-skipOnboarding") {
+                SaltOnboardingView()
+                    .environmentObject(appearance)
             } else {
-                if #available(iOS 27.0, *) {
+                NavigationStack(path: $chatNavigationPath) {
+                Group {
+                    if #available(iOS 27.0, *) {
                     TabView(selection: $activeTab) {
                         Tab(value: 0) {
-                            CoinsView()
-                                .environmentObject(wallet)
-                                .environmentObject(mediaPlayer)
-                                .environment(\.managedObjectContext, viewContext)
+                            homeContent
                         } label: {
                             Label("Home", systemImage: activeTab == 0 ? "house.fill" : "house")
                                 .environment(\.symbolVariants, activeTab == 0 ? .fill : .none)
                         }
                         
                         Tab(value: 1, role: .prominent) {
-                            if lastNonProminentTab == 2 {
-                                ChatView(activeTab: $activeTab, isAtRoot: $isChatAtRoot)
-                                    .environmentObject(wallet)
-                                    .environmentObject(appearance)
-                                    .environmentObject(mediaPlayer)
-                                    .environment(\.managedObjectContext, viewContext)
-                            } else {
-                                CoinsView()
-                                    .environmentObject(wallet)
-                                    .environmentObject(mediaPlayer)
-                                    .environment(\.managedObjectContext, viewContext)
-                            }
+                            homeContent
                         } label: {
                             Label("Scan", systemImage: "qrcode")
                                 .environment(\.symbolVariants, .none)
-                        }
-                        
-                        Tab(value: 2) {
-                            ChatView(activeTab: $activeTab, isAtRoot: $isChatAtRoot)
-                                .environmentObject(wallet)
-                                .environmentObject(appearance)
-                                .environmentObject(mediaPlayer)
-                                .environment(\.managedObjectContext, viewContext)
-                        } label: {
-                            Label("Chat", systemImage: activeTab == 2 ? "message.fill" : "message")
-                                .environment(\.symbolVariants, activeTab == 2 ? .fill : .none)
                         }
                     }
                     .tint(appearance.getAppColor())
@@ -178,20 +148,10 @@ struct ContentView: View {
                         .environmentObject(appearance)
                     }
                     .tabBarMinimizeBehavior(.onScrollDown)
-                    .simultaneousGesture(tabSwipeGesture)
-                    .background(
-                        TabBarConfigurator(
-                            activeTab: activeTab,
-                            isExpandedPlayerAttached: playerConfig.attachExpandedPlayer,
-                            onHorizontalSwipe: handleHorizontalSwipe
-                        )
-                    )
-                } else {
+                    .background(TabBarConfigurator())
+                    } else {
                     let legacyTabs = TabView(selection: $activeTab) {
-                        CoinsView()
-                            .environmentObject(wallet)
-                            .environmentObject(mediaPlayer)
-                            .environment(\.managedObjectContext, viewContext)
+                        homeContent
                             .tabItem {
                                 Image(systemName: activeTab == 0 ? "house.fill" : "house")
                                     .font(.system(size: 20, design: .rounded))
@@ -200,29 +160,13 @@ struct ContentView: View {
                             }
                             .tag(0)
                         
-                        CoinsView()
-                            .environmentObject(wallet)
-                            .environmentObject(mediaPlayer)
-                            .environment(\.managedObjectContext, viewContext)
+                        homeContent
                             .tabItem {
                                 Image(systemName: "qrcode")
                                     .font(.system(size: 20, design: .rounded))
                                 Text("Scan")
                             }
                             .tag(1)
-                        
-                        ChatView(activeTab: $activeTab, isAtRoot: $isChatAtRoot)
-                            .environmentObject(wallet)
-                            .environmentObject(appearance)
-                            .environmentObject(mediaPlayer)
-                            .environment(\.managedObjectContext, viewContext)
-                            .tabItem {
-                                Image(systemName: activeTab == 2 ? "message.fill" : "message")
-                                    .font(.system(size: 20, design: .rounded))
-                                    .environment(\.symbolVariants, activeTab == 2 ? .fill : .none)
-                                Text("Chat")
-                            }
-                            .tag(2)
                     }
                     .tint(appearance.getAppColor())
                     .overlay(alignment: .topLeading) {
@@ -236,14 +180,7 @@ struct ContentView: View {
                             .transition(.identity)
                         }
                     }
-                    .simultaneousGesture(tabSwipeGesture)
-                    .background(
-                        TabBarConfigurator(
-                            activeTab: activeTab,
-                            isExpandedPlayerAttached: playerConfig.attachExpandedPlayer,
-                            onHorizontalSwipe: handleHorizontalSwipe
-                        )
-                    )
+                    .background(TabBarConfigurator())
 
                     if #available(iOS 26.1, *) {
                         legacyTabs
@@ -274,16 +211,73 @@ struct ContentView: View {
                             }
                     }
                 }
+                }
+                .background(Color(uiColor: .systemGroupedBackground), ignoresSafeAreaEdges: [])
+                .navigationTitle(chatPanel.isPresented ? "Chats" : "")
+                .navigationBarTitleDisplayMode(.inline)
+                .containerBackground(Color(uiColor: .systemGroupedBackground), for: .navigation)
+                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+                .toolbar {
+                    if chatNavigationPath.isEmpty {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                withAnimation(OrchardMotion.snappy) {
+                                    chatPanel.toggle()
+                                }
+                            } label: {
+                                Image(systemName: chatPanel.isPresented ? "chevron.left" : "message")
+                                    .font(.headline)
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                            .accessibilityLabel(chatPanel.isPresented ? "Back to Home" : "Chats")
+                            .accessibilityHint(
+                                chatPanel.isPresented
+                                    ? "Returns to the Home view."
+                                    : "Opens the main Chats view."
+                            )
+                        }
+
+                        if !chatPanel.isPresented {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button {
+                                    showActivityView.toggle()
+                                } label: {
+                                    Image(systemName: "text.page")
+                                        .font(.headline)
+                                }
+                                .accessibilityLabel("Activity")
+                            }
+
+                            if #available(iOS 26.0, *) {
+                                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                            }
+                        }
+
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                if chatPanel.isPresented {
+                                    showNewChatSheet.toggle()
+                                } else {
+                                    showSettingsView.toggle()
+                                }
+                            } label: {
+                                Image(systemName: chatPanel.isPresented ? "square.and.pencil" : "gear")
+                                    .font(.headline)
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                            .accessibilityLabel(chatPanel.isPresented ? "New Message" : "Settings")
+                        }
+                    }
+                }
+                }
             }
         }
         .fontDesign(appearance.getAppFont())
-        .animation(.easeInOut(duration: 0.16), value: showLaunchScreen())
+        .animation(OrchardMotion.snappy, value: showLaunchScreen())
         .onChange(of: activeTab) { oldValue, newValue in
             if newValue == 1 {
-                activeTab = lastNonProminentTab
+                activeTab = 0
                 showScanSheet = true
-            } else {
-                lastNonProminentTab = newValue
             }
         }
         .onChange(of: mediaPlayer.expandRequestToken) { _, newToken in
@@ -324,6 +318,25 @@ struct ContentView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $showActivityView) {
+            ActivityView()
+                .environmentObject(wallet)
+                .environmentObject(appearance)
+        }
+        .sheet(isPresented: $showSettingsView) {
+            SettingsView(showSettingsView: $showSettingsView)
+                .environmentObject(wallet)
+                .environmentObject(appearance)
+                .environmentObject(mediaArchive)
+                .environmentObject(mediaPlayer)
+                .environment(\.managedObjectContext, viewContext)
+        }
+        .sheet(isPresented: $showNewChatSheet) {
+            NewChatView(isPresented: $showNewChatSheet)
+                .environmentObject(wallet)
+                .environmentObject(appearance)
+                .environment(\.managedObjectContext, viewContext)
+        }
         .onAppear {
             appearance.updateNavBarTypography()
             handleDebugLaunchPlayerIfNeeded()
@@ -362,6 +375,22 @@ struct ContentView: View {
                 .tint(appearance.getAppColor())
                 .fontDesign(appearance.getAppFont())
         }
+        .sheet(item: $tipCoordinator.activeLesson, onDismiss: {
+            tipCoordinator.handleLessonSheetDismissed()
+        }) { lesson in
+            SaltLessonDetentSheet(lesson: lesson)
+                .environmentObject(appearance)
+                .environmentObject(wallet)
+                .tint(appearance.getAppColor())
+                .fontDesign(appearance.getAppFont())
+        }
+        .sheet(isPresented: $tipCoordinator.showAcademyHub) {
+            SaltAcademyHubView()
+                .environmentObject(appearance)
+                .environmentObject(wallet)
+                .tint(appearance.getAppColor())
+                .fontDesign(appearance.getAppFont())
+        }
         .task {
             try? await Task.sleep(for: .seconds(3))
             self.timeRemaining = 0
@@ -375,63 +404,6 @@ struct ContentView: View {
 }
 
 private struct TabBarConfigurator: UIViewRepresentable {
-    var activeTab: Int
-    var isExpandedPlayerAttached: Bool
-    var onHorizontalSwipe: (CGSize, CGSize) -> Void
-    
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var didInstallPanGesture = false
-        var isExpandedPlayerAttached = false
-        var onHorizontalSwipe: (CGSize, CGSize) -> Void
-        
-        init(onHorizontalSwipe: @escaping (CGSize, CGSize) -> Void) {
-            self.onHorizontalSwipe = onHorizontalSwipe
-        }
-        
-        @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
-            guard !isExpandedPlayerAttached, gesture.state == .ended, let view = gesture.view else { return }
-            let translation = gesture.translation(in: view)
-            let velocity = gesture.velocity(in: view)
-            let predictedEnd = CGSize(
-                width: translation.x + velocity.x * 0.15,
-                height: translation.y + velocity.y * 0.15
-            )
-            onHorizontalSwipe(
-                CGSize(width: translation.x, height: translation.y),
-                predictedEnd
-            )
-        }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            guard !isExpandedPlayerAttached else { return false }
-            var current = touch.view
-            while let view = current {
-                if view is UITabBar || view is UIControl {
-                    return false
-                }
-                current = view.superview
-            }
-            if let rootView = gestureRecognizer.view {
-                let location = touch.location(in: rootView)
-                // Avoid competing with touches on the bottom accessory MiniPlayer or tab bar chrome.
-                if location.y > rootView.bounds.height - 135 {
-                    return false
-                }
-            }
-            return true
-        }
-        
-        func gestureRecognizer(
-            _ gestureRecognizer: UIGestureRecognizer,
-            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-        ) -> Bool {
-            true
-        }
-    }
-    
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onHorizontalSwipe: onHorizontalSwipe)
-    }
     
     private static let symbolConfig: UIImage.SymbolConfiguration = {
         let font = UIFont.systemFont(ofSize: 20, weight: .regular)
@@ -443,25 +415,18 @@ private struct TabBarConfigurator: UIViewRepresentable {
     private static let houseImage = UIImage(systemName: "house", withConfiguration: symbolConfig)
     private static let houseFillImage = UIImage(systemName: "house.fill", withConfiguration: symbolConfig)
     private static let qrCodeImage = UIImage(systemName: "qrcode", withConfiguration: symbolConfig)
-    private static let messageImage = UIImage(systemName: "message", withConfiguration: symbolConfig)
-    private static let messageFillImage = UIImage(systemName: "message.fill", withConfiguration: symbolConfig)
-    private static let shippingboxImage = UIImage(systemName: "shippingbox", withConfiguration: symbolConfig)
-    private static let shippingboxFillImage = UIImage(systemName: "shippingbox.fill", withConfiguration: symbolConfig)
     
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
-        let coordinator = context.coordinator
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(50))
-            self.configureTabBar(from: view, coordinator: coordinator)
+            configureTabBar(from: view)
         }
         return view
     }
     
     func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.onHorizontalSwipe = onHorizontalSwipe
-        context.coordinator.isExpandedPlayerAttached = isExpandedPlayerAttached
-        self.configureTabBar(from: uiView, coordinator: context.coordinator)
+        configureTabBar(from: uiView)
     }
     
     private func findTabBar(in root: UIView) -> UITabBar? {
@@ -480,7 +445,7 @@ private struct TabBarConfigurator: UIViewRepresentable {
         return nil
     }
     
-    private func configureTabBar(from view: UIView, coordinator: Coordinator) {
+    private func configureTabBar(from view: UIView) {
         guard let window = view.window ?? UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
             .flatMap({ $0.windows })
@@ -492,29 +457,12 @@ private struct TabBarConfigurator: UIViewRepresentable {
         if #available(iOS 18.0, *),
            let rootVC = window.rootViewController,
            let tbc = findTabBarController(in: rootVC) {
-            if !coordinator.didInstallPanGesture {
-                let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.handlePan(_:)))
-                pan.cancelsTouchesInView = false
-                pan.delegate = coordinator
-                tbc.view.addGestureRecognizer(pan)
-                coordinator.didInstallPanGesture = true
-            }
             for tab in tbc.tabs {
                 switch tab.title {
                 case "Home":
                     tab.image = Self.houseImage
                     if #available(iOS 26.1, *) {
                         tab.selectedImage = Self.houseFillImage
-                    }
-                case "Chat":
-                    tab.image = Self.messageImage
-                    if #available(iOS 26.1, *) {
-                        tab.selectedImage = Self.messageFillImage
-                    }
-                case "Objects":
-                    tab.image = Self.shippingboxImage
-                    if #available(iOS 26.1, *) {
-                        tab.selectedImage = Self.shippingboxFillImage
                     }
                 case "Scan":
                     tab.image = Self.qrCodeImage
@@ -533,12 +481,6 @@ private struct TabBarConfigurator: UIViewRepresentable {
                 case "Home":
                     item.image = Self.houseImage
                     item.selectedImage = Self.houseFillImage
-                case "Chat":
-                    item.image = Self.messageImage
-                    item.selectedImage = Self.messageFillImage
-                case "Objects":
-                    item.image = Self.shippingboxImage
-                    item.selectedImage = Self.shippingboxFillImage
                 case "Scan":
                     item.image = Self.qrCodeImage
                     item.selectedImage = Self.qrCodeImage

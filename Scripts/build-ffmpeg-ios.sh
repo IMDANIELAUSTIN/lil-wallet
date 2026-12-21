@@ -116,10 +116,30 @@ generate_modulemap() {
   mkdir -p "${mod_dir}"
   cat > "${mod_dir}/module.modulemap" <<EOF
 framework module ${lib_name} {
-  header "${umbrella}"
+  umbrella header "${umbrella}"
   export *
 }
 EOF
+
+  # FFmpeg's public headers refer to these libavutil headers directly. Mark
+  # them as members of the framework module so Clang can resolve the types
+  # without exposing FFmpeg's private/internal headers as modular headers.
+  if [[ "${lib_name}" == "libavutil" ]]; then
+    ${SED} -i '/  export \*/i\
+  header "channel_layout.h"\
+  header "frame.h"\
+  header "samplefmt.h"\
+  header "log.h"\
+  header "pixfmt.h"\
+  header "dict.h"\
+  header "dovi_meta.h"\
+  header "hwcontext.h"\
+  header "hwcontext_videotoolbox.h"\
+  header "imgutils.h"\
+  header "mastering_display_metadata.h"\
+  header "opt.h"\
+  header "pixdesc.h"' "${mod_dir}/module.modulemap"
+  fi
 }
 
 for pair in \
@@ -179,6 +199,12 @@ let package = Package(
     ]
 )
 EOF
+
+# Keep notices and relinking materials beside every generated binary package.
+# Release packaging should also present these documents with the distributed app.
+if [[ -d "${REPO_ROOT}/Documentation/FFmpegCompliance" ]]; then
+  cp -R "${REPO_ROOT}/Documentation/FFmpegCompliance" "${OUT_PKG_DIR}/Compliance"
+fi
 
 echo "=== SaltFFmpeg iOS XCFrameworks ready at ${OUT_PKG_DIR} ==="
 du -sh "${OUT_PKG_DIR}"/*.xcframework

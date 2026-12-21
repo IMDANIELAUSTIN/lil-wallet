@@ -1,6 +1,15 @@
 {
-  "originHash" : "c9fb241c5f575df8f20b39649006995779013948e60c51c3f85b729f83b054e7",
+  "originHash" : "f45716e329b46ac1766ec54f0239f0e0b7a6a8b4cc60f15d58b322c65d3b94d1",
   "pins" : [
+    {
+      "identity" : "bdk-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/bitcoindevkit/bdk-swift",
+      "state" : {
+        "revision" : "0548979f4be34d2495a361edd3f54e8e631e159a",
+        "version" : "3.2.0"
+      }
+    },
     {
       "identity" : "socket.io-client-swift",
       "kind" : "remoteSourceControl",

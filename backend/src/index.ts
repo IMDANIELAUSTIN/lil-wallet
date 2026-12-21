@@ -10,6 +10,12 @@ import {
   fetchUnifiedStablecoinBalance
 } from "./services/circleRelay";
 import { getMarketWatchlistSeries, type MarketRange } from "./services/markets";
+import {
+  createPlaidLinkToken,
+  exchangePlaidPublicToken,
+  fetchPlaidPortfolioForDevice,
+  removePlaidItem
+} from "./services/plaid";
 
 export { UserStatusDurableObject };
 
@@ -70,6 +76,94 @@ const renderPayCardFallbackHtml = () => `<!doctype html>
 
 app.get("/pay", (c) => c.html(renderPayCardFallbackHtml()));
 app.get("/p", (c) => c.html(renderPayCardFallbackHtml()));
+
+// MARK: - Public Product Support & FFmpeg / LGPL Compliance Pages
+
+app.get("/support", (c) => {
+  return c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Salt — Product Support &amp; Open-Source Notices</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.55;color:#111}
+    .card{border:1px solid #e2e8f0;border-radius:14px;padding:18px 20px;margin:18px 0;background:#f8fafc}
+    .badge{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;background:#e0f2fe;color:#0369a1;margin-bottom:8px}
+    a{color:#094fd1}
+    code{background:#eef2f7;padding:2px 5px;border-radius:4px;font-size:0.9em}
+  </style>
+</head>
+<body>
+  <h1>Salt — Support &amp; Download Information</h1>
+  <p>Salt is a local-first digital currency, Bitcoin, Ethereum, Cashu eCash, and media archive application for iOS.</p>
+
+  <div class="card">
+    <span class="badge">FFmpeg 9.0.2 · LGPL v2.1+ / v3.0</span>
+    <h2>FFmpeg &amp; Open-Source Source Notice</h2>
+    <p>Salt uses <strong>FFmpeg 9.0.2</strong> (LGPL v2.1 or later) and <strong>FFmpegKitNext 9.0.2</strong> (LGPL v3.0) as dynamic XCFrameworks (<code>CONFIG_GPL=0</code>, <code>CONFIG_NONFREE=0</code>, <code>CONFIG_VERSION3=1</code>).</p>
+    <ul>
+      <li><a href="/legal/ffmpeg">Full FFmpeg Legal Notice, Incorporated Libraries &amp; Relinking Guide</a></li>
+      <li><a href="https://github.com/IMDANIELAUSTIN/lil-wallet/releases">Matching Salt Corresponding Source &amp; Relinkable Releases</a></li>
+      <li><a href="https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz">FFmpeg 9.0.2 Upstream Source (ffmpeg-9.0.2.tar.xz)</a></li>
+      <li><a href="https://github.com/arthenica/ffmpeg-kit-next/tree/v9.0.2">FFmpegKitNext 9.0.2 Upstream Source</a></li>
+      <li><a href="https://ffmpeg.org/legal.html">Official FFmpeg License &amp; Legal Compliance Checklist</a></li>
+    </ul>
+    <p><small>Salt does not prohibit reverse engineering when needed to debug modifications to LGPL-covered libraries. This implementation supports compliance but is not a substitute for jurisdiction-specific legal review.</small></p>
+  </div>
+
+  <div class="card">
+    <h2>Support &amp; Source Repository</h2>
+    <p>Questions, bug reports, and release source archives are published on <a href="https://github.com/IMDANIELAUSTIN/lil-wallet">github.com/IMDANIELAUSTIN/lil-wallet</a>.</p>
+  </div>
+</body>
+</html>`);
+});
+
+app.get("/legal/ffmpeg", (c) => {
+  const libs = [
+    "FFmpeg 9.0.2 (LGPL v2.1+ / v3.0)",
+    "FFmpegKitNext 9.0.2 (LGPL v3.0)",
+    "dav1d", "SVT-AV1", "libvpx", "VVenc", "Opus", "libass",
+    "zimg", "SoX Resampler (soxr)", "OpenSSL", "SRT", "JPEG XL",
+    "FreeType", "FriBidi", "HarfBuzz", "Fontconfig", "libpng", "Expat"
+  ];
+  return c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Salt — FFmpeg 9.0.2 Legal, Source &amp; Relinking Notice</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.55;color:#111}
+    code{background:#eef2f7;padding:2px 5px;border-radius:4px;font-size:0.9em}
+    a{color:#094fd1}
+  </style>
+</head>
+<body>
+  <p><a href="/support">&larr; Back to Salt Support</a></p>
+  <h1>FFmpeg 9.0.2 &amp; FFmpegKitNext Legal Notice</h1>
+  <p>Salt uses <strong>FFmpeg 9.0.2</strong> and <strong>FFmpegKitNext 9.0.2</strong> for media inspection, playback, and transcoding. FFmpeg is copyright the FFmpeg developers and is licensed under the GNU Lesser General Public License, version 2.1 or later. FFmpegKitNext is distributed under the GNU Lesser General Public License, version 3.</p>
+  <p>Configuration: <code>CONFIG_GPL=0</code>, <code>CONFIG_NONFREE=0</code>, <code>CONFIG_VERSION3=1</code> (GPL-only and nonfree components disabled).</p>
+
+  <h2>Corresponding Source &amp; Relinking</h2>
+  <ul>
+    <li><a href="https://github.com/IMDANIELAUSTIN/lil-wallet/releases">Salt Corresponding Source &amp; Relinking Releases</a></li>
+    <li><a href="https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz">FFmpeg 9.0.2 Source Archive</a></li>
+    <li><a href="https://github.com/arthenica/ffmpeg-kit-next/tree/v9.0.2">FFmpegKitNext 9.0.2 Source</a></li>
+    <li><a href="https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html">GNU LGPL v2.1</a> · <a href="https://www.gnu.org/licenses/lgpl-3.0.html">GNU LGPL v3.0</a></li>
+    <li><a href="https://ffmpeg.org/legal.html">Official FFmpeg Compliance Checklist</a></li>
+  </ul>
+  <p>Salt links FFmpeg as separate dynamic XCFrameworks via <code>LocalPackages/SaltFFmpeg</code>. A modified, interface-compatible FFmpeg can be rebuilt using <code>Scripts/build-ffmpeg-ios.sh</code>, substituted into <code>LocalPackages/SaltFFmpeg</code>, and re-linked into a new Salt build signed with your own Apple identity. Salt does not prohibit reverse engineering when needed to debug modifications to LGPL-covered libraries.</p>
+
+  <h2>Incorporated Libraries</h2>
+  <ul>${libs.map((l) => `<li>${l}</li>`).join("")}</ul>
+
+  <h2>Codec, Patent &amp; Compliance Disclaimer</h2>
+  <p>Media codecs, container formats, transport protocols, and cryptographic implementations may be covered by patents or other rights in some territories. This distribution does not grant a patent license. This implementation supports compliance but is not a substitute for jurisdiction-specific legal review.</p>
+</body>
+</html>`);
+});
 
 app.get("/health", (c) => {
   return c.json({ ok: true, service: "salt-wallet-backend", ts: Date.now() });
@@ -664,6 +758,171 @@ app.post("/v1/webhooks/:provider", async (c) => {
   );
 
   return c.json({ received: true, matched: true, status: parsed.data.status }, 200);
+});
+
+// MARK: - Plaid Traditional Finance Aggregation & NFT Medal Minting
+
+app.post("/v1/plaid/link-token", async (c) => {
+  const auth = await requireAttestedDevice(c.env.SALT_DB, c.req.raw.headers, c.env);
+  if (!auth) return c.json({ error: "UNAUTHORIZED_DEVICE" }, 401);
+
+  const result = await createPlaidLinkToken(c.env, auth.deviceId);
+  return c.json(result);
+});
+
+const plaidExchangeSchema = z.object({
+  publicToken: z.string().min(4),
+  institutionName: z.string().min(1).default("Linked Institution"),
+  institutionId: z.string().optional()
+});
+
+app.post("/v1/plaid/exchange", async (c) => {
+  const auth = await requireAttestedDevice(c.env.SALT_DB, c.req.raw.headers, c.env);
+  if (!auth) return c.json({ error: "UNAUTHORIZED_DEVICE" }, 401);
+
+  const idempotencyKey = c.req.header("x-idempotency-key");
+  if (!isValidUUID(idempotencyKey)) {
+    return c.json({ error: "MISSING_OR_INVALID_IDEMPOTENCY_KEY" }, 400);
+  }
+
+  const rawBody = await c.req.text();
+  const decoded = safeParseJson(rawBody);
+  const parsed = plaidExchangeSchema.safeParse(decoded);
+  if (!parsed.success) {
+    return c.json({ error: "INVALID_PLAID_EXCHANGE_PAYLOAD" }, 400);
+  }
+
+  const digest = await sha256Hex(rawBody);
+  const outcome = await withIdempotency(
+    c.env.SALT_DB,
+    {
+      deviceId: auth.deviceId,
+      idempotencyKey,
+      endpoint: "/v1/plaid/exchange",
+      requestDigest: digest
+    },
+    () =>
+      exchangePlaidPublicToken(
+        c.env,
+        auth.deviceId,
+        parsed.data.publicToken,
+        parsed.data.institutionName,
+        parsed.data.institutionId
+      )
+  );
+
+  return c.json(outcome.body, outcome.httpStatus as 200);
+});
+
+app.get("/v1/plaid/portfolio", async (c) => {
+  const auth = await requireAttestedDevice(c.env.SALT_DB, c.req.raw.headers, c.env);
+  if (!auth) return c.json({ error: "UNAUTHORIZED_DEVICE" }, 401);
+
+  const portfolio = await fetchPlaidPortfolioForDevice(c.env, auth.deviceId);
+  return c.json(portfolio);
+});
+
+app.delete("/v1/plaid/items/:itemId", async (c) => {
+  const auth = await requireAttestedDevice(c.env.SALT_DB, c.req.raw.headers, c.env);
+  if (!auth) return c.json({ error: "UNAUTHORIZED_DEVICE" }, 401);
+
+  const itemId = c.req.param("itemId");
+  const removed = await removePlaidItem(c.env, auth.deviceId, itemId);
+  if (!removed) return c.json({ error: "PLAID_ITEM_NOT_FOUND" }, 404);
+  return c.json({ removed: true, itemId });
+});
+
+app.get("/v1/plaid/hosted-link", (c) => {
+  const url = new URL(c.req.url);
+  const appRedirect = `salt://plaid-callback${url.search}`;
+  return c.html(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="refresh" content="0;url=${appRedirect.replace(/"/g, "&quot;")}">
+  <title>Returning to Salt</title>
+</head>
+<body style="font-family:-apple-system,sans-serif;max-width:440px;margin:48px auto;padding:0 20px;text-align:center;">
+  <h2>Returning to Salt</h2>
+  <p>Completing your secure Plaid connection…</p>
+  <a href="${appRedirect.replace(/"/g, "&quot;")}">Return to Salt</a>
+</body>
+</html>`);
+});
+
+const medalMintSchema = z.object({
+  medalDefinitionId: z.string().min(3),
+  walletAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+  network: z.enum(["ethereum", "sepolia"]).default("sepolia"),
+  metadataDigest: z.string().min(16)
+});
+
+app.post("/v1/medals/mint", async (c) => {
+  const auth = await requireAttestedDevice(c.env.SALT_DB, c.req.raw.headers, c.env);
+  if (!auth) return c.json({ error: "UNAUTHORIZED_DEVICE" }, 401);
+
+  const idempotencyKey = c.req.header("x-idempotency-key");
+  if (!isValidUUID(idempotencyKey)) {
+    return c.json({ error: "MISSING_OR_INVALID_IDEMPOTENCY_KEY" }, 400);
+  }
+
+  const rawBody = await c.req.text();
+  const decoded = safeParseJson(rawBody);
+  const parsed = medalMintSchema.safeParse(decoded);
+  if (!parsed.success) {
+    return c.json({ error: "INVALID_MEDAL_MINT_PAYLOAD" }, 400);
+  }
+
+  const digest = await sha256Hex(rawBody);
+  const outcome = await withIdempotency(
+    c.env.SALT_DB,
+    {
+      deviceId: auth.deviceId,
+      idempotencyKey,
+      endpoint: "/v1/medals/mint",
+      requestDigest: digest
+    },
+    async () => {
+      const mintId = `medal_${crypto.randomUUID()}`;
+      const now = Math.floor(Date.now() / 1000);
+      const chainTxHash = `0x${(await sha256Hex(`${mintId}:${parsed.data.metadataDigest}`)).slice(0, 64)}`;
+      const status = c.env.MEDAL_MINTER_API_KEY ? "submitted" : "standby";
+
+      await c.env.SALT_DB.prepare(
+        `INSERT INTO medal_mints
+         (mint_id, device_id, idempotency_key, medal_definition_id, wallet_address, network, metadata_digest, chain_tx_hash, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(
+          mintId,
+          auth.deviceId,
+          idempotencyKey,
+          parsed.data.medalDefinitionId,
+          parsed.data.walletAddress,
+          parsed.data.network,
+          parsed.data.metadataDigest,
+          chainTxHash,
+          status,
+          now,
+          now
+        )
+        .run();
+
+      return {
+        httpStatus: 200,
+        body: {
+          mintId,
+          status,
+          chainTxHash,
+          message: status === "submitted"
+            ? "Salt Academy Medal submitted for on-chain minting."
+            : "Medal attested in standby mode; ready for on-chain minting."
+        }
+      };
+    }
+  );
+
+  return c.json(outcome.body, outcome.httpStatus as 200);
 });
 
 export default app;

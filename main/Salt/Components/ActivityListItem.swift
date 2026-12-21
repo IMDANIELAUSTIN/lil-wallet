@@ -32,7 +32,7 @@ struct ActivityListItem: View {
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .contentTransition(.numericText(value: transaction.transactionValue()))
-                            .animation(.default, value: transaction.transactionValue())
+                            .animation(OrchardMotion.snappy, value: transaction.transactionValue())
                     }
                     
                     Text(Date(timeIntervalSince1970: TimeInterval(transaction.mined_at)).formatted(date: .abbreviated, time: .omitted))

@@ -19,7 +19,7 @@ struct ObjectsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.name, ascending: true)],
-        animation: .default)
+        animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
     
     var body: some View {

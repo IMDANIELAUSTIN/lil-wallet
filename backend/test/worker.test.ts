@@ -1,7 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {}
+}));
+
 import app from "../src/index";
 import { verifyWebhookHmacSha256 } from "../src/security/attestation";
 import { isValidUUID, sha256Hex } from "../src/security/idempotency";
+import { sanitizePlaidItemForClient } from "../src/services/plaid";
 
 describe("Salt Backend Security & Universal Link Contracts", () => {
   it("validates RFC-4122 UUID idempotency keys strictly", () => {
@@ -55,5 +61,55 @@ describe("Salt Backend Security & Universal Link Contracts", () => {
     };
     expect(json.applinks.details[0].appIDs).toContain("RK2U8A9MJV.com.astndsgn.salt");
     expect(json.applinks.details[0].components.some((c) => c["/"] === "/ecash/receive")).toBe(true);
+  });
+
+  it("never exposes Plaid access_token in sanitized client responses", () => {
+    const sanitized = sanitizePlaidItemForClient({
+      item_id: "item_123",
+      institution_id: "ins_1",
+      institution_name: "First Platypus Bank",
+      environment: "sandbox",
+      access_token: "access-sandbox-secret-token"
+    });
+    expect(sanitized.itemId).toBe("item_123");
+    expect("access_token" in sanitized).toBe(false);
+    expect(JSON.stringify(sanitized)).not.toContain("access-sandbox-secret-token");
+  });
+
+  it("redirects Hosted Plaid Link callback cleanly to salt://plaid-callback", async () => {
+    const res = await app.request("/v1/plaid/hosted-link?public_token=public-sandbox-abc&institution_name=Platypus");
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("salt://plaid-callback?public_token=public-sandbox-abc&institution_name=Platypus");
+  });
+
+  it("rejects unauthenticated Plaid portfolio and Medal mint requests", async () => {
+    const plaidRes = await app.request("/v1/plaid/portfolio", undefined, {} as never);
+    expect(plaidRes.status).toBe(401);
+
+    const medalRes = await app.request(
+      "/v1/medals/mint",
+      { method: "POST", body: "{}" },
+      {} as never
+    );
+    expect(medalRes.status).toBe(401);
+  });
+
+  it("serves visible FFmpeg / LGPL source notices on /support and /legal/ffmpeg", async () => {
+    const supportRes = await app.request("/support");
+    expect(supportRes.status).toBe(200);
+    const supportHtml = await supportRes.text();
+    expect(supportHtml).toContain("FFmpeg 9.0.2");
+    expect(supportHtml).toContain("https://ffmpeg.org/legal.html");
+    expect(supportHtml).toContain("https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz");
+    expect(supportHtml).toContain("not a substitute for jurisdiction-specific legal review");
+
+    const legalRes = await app.request("/legal/ffmpeg");
+    expect(legalRes.status).toBe(200);
+    const legalHtml = await legalRes.text();
+    expect(legalHtml).toContain("CONFIG_GPL=0");
+    expect(legalHtml).toContain("Scripts/build-ffmpeg-ios.sh");
+    expect(legalHtml).toContain("https://github.com/arthenica/ffmpeg-kit-next/tree/v9.0.2");
+    expect(legalHtml).toContain("https://www.gnu.org/licenses/lgpl-3.0.html");
   });
 });

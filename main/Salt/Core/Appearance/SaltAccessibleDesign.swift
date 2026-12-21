@@ -369,7 +369,7 @@ struct SaltProminentButtonStyle: ButtonStyle {
             .contentShape(Capsule(style: .continuous))
             .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
             .opacity(configuration.isPressed ? 0.88 : 1.0)
-            .animation(reduceMotion ? nil : .spring(duration: 0.16, bounce: 0), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: configuration.isPressed)
     }
 }
 
@@ -433,7 +433,7 @@ struct SaltSecondaryButtonStyle: ButtonStyle {
             .contentShape(Capsule(style: .continuous))
             .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
             .opacity(configuration.isPressed ? 0.85 : 1.0)
-            .animation(reduceMotion ? nil : .spring(duration: 0.16, bounce: 0), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: configuration.isPressed)
     }
 }
 
@@ -490,85 +490,11 @@ struct SaltSelectableChipButtonStyle: ButtonStyle {
         }
         .contentShape(Capsule(style: .continuous))
         .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
-        .animation(reduceMotion ? nil : .spring(duration: 0.15, bounce: 0), value: configuration.isPressed)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 // MARK: - Adaptive Surface Modifiers (Reduce Transparency + Increase Contrast)
-
-private struct SaltAdaptiveGlassModifier<S: Shape>: ViewModifier {
-    let shape: S
-    let clear: Bool
-    let fallbackFill: Color?
-
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(
-                    fallbackFill ?? Color(uiColor: .secondarySystemGroupedBackground),
-                    in: shape
-                )
-                .overlay {
-                    shape.strokeBorder(
-                        SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                        lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
-                    )
-                }
-        } else {
-            content
-                .glassEffect(clear ? .clear.interactive() : .regular.interactive(), in: shape)
-                .overlay {
-                    if colorSchemeContrast == .increased {
-                        shape.strokeBorder(
-                            SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                            lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
-                        )
-                    }
-                }
-        }
-    }
-}
-
-private struct SaltAdaptiveMaterialModifier<S: Shape>: ViewModifier {
-    let material: Material
-    let shape: S
-    let fallbackFill: Color?
-
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        if reduceTransparency {
-            content
-                .background(
-                    fallbackFill ?? Color(uiColor: .secondarySystemGroupedBackground),
-                    in: shape
-                )
-                .overlay {
-                    shape.strokeBorder(
-                        SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                        lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
-                    )
-                }
-        } else {
-            content
-                .background(material, in: shape)
-                .overlay {
-                    if colorSchemeContrast == .increased {
-                        shape.strokeBorder(
-                            SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                            lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
-                        )
-                    }
-                }
-        }
-    }
-}
 
 extension View {
     func saltAdaptiveGlass<S: InsettableShape>(

@@ -2,6 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.astndsgn.salt</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>salt</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -235,7 +248,7 @@
 				<string>public.audio</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Dolby AC-4 Audio</string>
+			<string>AC-4 Audio</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.salt.media.ac4</string>
 			<key>UTTypeTagSpecification</key>
@@ -256,7 +269,7 @@
 				<string>public.audio</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Dolby Digital Plus (E-AC-3)</string>
+			<string>Enhanced AC-3 Audio</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.salt.media.eac3</string>
 			<key>UTTypeTagSpecification</key>

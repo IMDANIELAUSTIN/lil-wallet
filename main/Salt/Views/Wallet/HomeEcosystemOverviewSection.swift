@@ -10,6 +10,7 @@
 //
 
 import SwiftUI
+import TipKit
 
 struct HomeEcosystemOverviewSection: View {
     @EnvironmentObject private var wallet: Wallet
@@ -24,6 +25,9 @@ struct HomeEcosystemOverviewSection: View {
     @State private var showWriteCheckSheet = false
     @State private var showMoneyOrderSheet = false
     @State private var showConfigurePayCardSheet = false
+    @State private var tipCoordinator = SaltTipCoordinator.shared
+    private let watchlistMarketsTip = WatchlistMarketsTip()
+    private let multiRailVaultTip = MultiRailVaultTip()
 
     var body: some View {
         let appFont = appearance.getAppFont()
@@ -55,8 +59,24 @@ struct HomeEcosystemOverviewSection: View {
 
             UnifiedWatchlistCardView()
                 .environmentObject(appearance)
+                .popoverTip(watchlistMarketsTip, arrowEdge: .top) { action in
+                    if action.id == "learn-more" {
+                        tipCoordinator.openLesson(id: "asset-classes-utility", fromTourStep: 3)
+                    } else {
+                        watchlistMarketsTip.invalidate(reason: .actionPerformed)
+                        tipCoordinator.advanceTour(from: 3)
+                    }
+                }
 
             multiRailQuickActionsCard(appFont: appFont, appColor: appColor, accentText: accentText)
+                .popoverTip(multiRailVaultTip, arrowEdge: .top) { action in
+                    if action.id == "learn-more" {
+                        tipCoordinator.openLesson(id: "sovereign-security-ecash", fromTourStep: 4)
+                    } else {
+                        multiRailVaultTip.invalidate(reason: .actionPerformed)
+                        tipCoordinator.advanceTour(from: 4)
+                    }
+                }
         }
         .task {
             await statusCoordinator.refreshOutbox()

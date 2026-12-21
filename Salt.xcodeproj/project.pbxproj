@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		593B6D0B28A3C917C7D3E243 /* BitcoinDevKit in Frameworks */ = {isa = PBXBuildFile; productRef = 79FF87A54550BDEE361DD3C4 /* BitcoinDevKit */; };
 		861F66172753F0F5006E6295 /* WalletsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F66162753F0F5006E6295 /* WalletsView.swift */; };
 		861F66192753FEE1006E6295 /* AddWalletView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F66182753FEE1006E6295 /* AddWalletView.swift */; };
 		861F661B27554F73006E6295 /* Helpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 861F661A27554F73006E6295 /* Helpers.swift */; };
@@ -115,6 +116,26 @@
 		86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FC00052755E000006E6295 /* AppIconManagerTests.swift */; };
 		86FD00022755F000006E6295 /* SaltAccessibleDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */; };
 		86FD00042755F000006E6295 /* SaltAccessibilityContrastTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */; };
+		86FE000227560000006E6295 /* SaltExperienceMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000127560000006E6295 /* SaltExperienceMode.swift */; };
+		86FE000427560000006E6295 /* SaltEducationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000327560000006E6295 /* SaltEducationModels.swift */; };
+		86FE000627560000006E6295 /* SaltCurriculumCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000527560000006E6295 /* SaltCurriculumCatalog.swift */; };
+		86FE000827560000006E6295 /* SaltAcademyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000727560000006E6295 /* SaltAcademyStore.swift */; };
+		86FE000A27560000006E6295 /* SaltTipCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000927560000006E6295 /* SaltTipCoordinator.swift */; };
+		86FE000C27560000006E6295 /* SaltTips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000B27560000006E6295 /* SaltTips.swift */; };
+		86FE000E27560000006E6295 /* SaltTipViewStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000D27560000006E6295 /* SaltTipViewStyle.swift */; };
+		86FE001027560000006E6295 /* SaltLessonDetentSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE000F27560000006E6295 /* SaltLessonDetentSheet.swift */; };
+		86FE001227560000006E6295 /* SaltAcademyHubView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001127560000006E6295 /* SaltAcademyHubView.swift */; };
+		86FE001427560000006E6295 /* SaltOnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001327560000006E6295 /* SaltOnboardingView.swift */; };
+		86FE001627560000006E6295 /* UBIPaperTradingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001527560000006E6295 /* UBIPaperTradingService.swift */; };
+		86FE001827560000006E6295 /* UBIPaperTradingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001727560000006E6295 /* UBIPaperTradingSheet.swift */; };
+		86FE001A27560000006E6295 /* PlaidPortfolioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001927560000006E6295 /* PlaidPortfolioService.swift */; };
+		86FE001C27560000006E6295 /* PlaidLinkAccountsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001B27560000006E6295 /* PlaidLinkAccountsSheet.swift */; };
+		86FE001E27560000006E6295 /* SaltAcademyAndMedalsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001D27560000006E6295 /* SaltAcademyAndMedalsTests.swift */; };
+		86FE002027560000006E6295 /* UBIPaperTradingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE001F27560000006E6295 /* UBIPaperTradingTests.swift */; };
+		86FE002227560000006E6295 /* PlaidAndNetWorthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */; };
+		86FF000227562000006E6295 /* FFmpegCompliance in Resources */ = {isa = PBXBuildFile; fileRef = 86FF000127562000006E6295 /* FFmpegCompliance */; };
+		86FF000427562000006E6295 /* FFmpegComplianceBundleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */; };
+		8A7E000227560100006E6295 /* EdgeRevealPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A7E000127560100006E6295 /* EdgeRevealPanel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -241,6 +262,26 @@
 		86FC00052755E000006E6295 /* AppIconManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManagerTests.swift; sourceTree = "<group>"; };
 		86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAccessibleDesign.swift; sourceTree = "<group>"; };
 		86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAccessibilityContrastTests.swift; sourceTree = "<group>"; };
+		86FE000127560000006E6295 /* SaltExperienceMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltExperienceMode.swift; sourceTree = "<group>"; };
+		86FE000327560000006E6295 /* SaltEducationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltEducationModels.swift; sourceTree = "<group>"; };
+		86FE000527560000006E6295 /* SaltCurriculumCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltCurriculumCatalog.swift; sourceTree = "<group>"; };
+		86FE000727560000006E6295 /* SaltAcademyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAcademyStore.swift; sourceTree = "<group>"; };
+		86FE000927560000006E6295 /* SaltTipCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltTipCoordinator.swift; sourceTree = "<group>"; };
+		86FE000B27560000006E6295 /* SaltTips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltTips.swift; sourceTree = "<group>"; };
+		86FE000D27560000006E6295 /* SaltTipViewStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltTipViewStyle.swift; sourceTree = "<group>"; };
+		86FE000F27560000006E6295 /* SaltLessonDetentSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltLessonDetentSheet.swift; sourceTree = "<group>"; };
+		86FE001127560000006E6295 /* SaltAcademyHubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAcademyHubView.swift; sourceTree = "<group>"; };
+		86FE001327560000006E6295 /* SaltOnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltOnboardingView.swift; sourceTree = "<group>"; };
+		86FE001527560000006E6295 /* UBIPaperTradingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UBIPaperTradingService.swift; sourceTree = "<group>"; };
+		86FE001727560000006E6295 /* UBIPaperTradingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UBIPaperTradingSheet.swift; sourceTree = "<group>"; };
+		86FE001927560000006E6295 /* PlaidPortfolioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaidPortfolioService.swift; sourceTree = "<group>"; };
+		86FE001B27560000006E6295 /* PlaidLinkAccountsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaidLinkAccountsSheet.swift; sourceTree = "<group>"; };
+		86FE001D27560000006E6295 /* SaltAcademyAndMedalsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltAcademyAndMedalsTests.swift; sourceTree = "<group>"; };
+		86FE001F27560000006E6295 /* UBIPaperTradingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UBIPaperTradingTests.swift; sourceTree = "<group>"; };
+		86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaidAndNetWorthTests.swift; sourceTree = "<group>"; };
+		86FF000127562000006E6295 /* FFmpegCompliance */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FFmpegCompliance; path = Documentation/FFmpegCompliance; sourceTree = "<group>"; };
+		86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FFmpegComplianceBundleTests.swift; sourceTree = "<group>"; };
+		8A7E000127560100006E6295 /* EdgeRevealPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeRevealPanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -250,6 +291,7 @@
 			files = (
 				86A000032753E3EA002BD765 /* SocketIO in Frameworks */,
 				86D0001227558000006E6295 /* SaltMediaCore in Frameworks */,
+				593B6D0B28A3C917C7D3E243 /* BitcoinDevKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -289,6 +331,7 @@
 			isa = PBXGroup;
 			children = (
 				86D0000127558000006E6295 /* Configuration/SaltMedia.xcconfig */,
+				86FF000127562000006E6295 /* FFmpegCompliance */,
 				862133052753E3E8002BD765 /* main/Salt */,
 				86D0070027558000006E6295 /* SaltTests */,
 				862133042753E3E8002BD765 /* Products */,
@@ -353,6 +396,9 @@
 				86D0060027558000006E6295 /* MediaVault */,
 				86F800002755A000006E6295 /* Wallet */,
 				86F910602755B000006E6295 /* Markets */,
+				86FE100027560000006E6295 /* Education */,
+				86FE101027560000006E6295 /* Onboarding */,
+				86FE102027560000006E6295 /* Finance */,
 				862133332753E4D6002BD765 /* ActivityView.swift */,
 			);
 			path = Views;
@@ -394,6 +440,7 @@
 				862133232753E47E002BD765 /* ActivityListItem.swift */,
 				862133252753E485002BD765 /* ObjectGridItem.swift */,
 				86F800012755A000006E6295 /* WalletSegmentedControl.swift */,
+				8A7E000127560100006E6295 /* EdgeRevealPanel.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -492,6 +539,10 @@
 				86FB00032755D000006E6295 /* PortfolioBalanceAggregatorTests.swift */,
 				86FC00052755E000006E6295 /* AppIconManagerTests.swift */,
 				86FD00032755F000006E6295 /* SaltAccessibilityContrastTests.swift */,
+				86FE001D27560000006E6295 /* SaltAcademyAndMedalsTests.swift */,
+				86FE001F27560000006E6295 /* UBIPaperTradingTests.swift */,
+				86FE002127560000006E6295 /* PlaidAndNetWorthTests.swift */,
+				86FF000327562000006E6295 /* FFmpegComplianceBundleTests.swift */,
 			);
 			path = SaltTests;
 			sourceTree = "<group>";
@@ -523,17 +574,11 @@
 				86F910402755B000006E6295 /* Contacts */,
 				86F910502755B000006E6295 /* Markets */,
 				86FC10002755E000006E6295 /* Appearance */,
+				86FE200027560000006E6295 /* Education */,
+				86FE201027560000006E6295 /* Tips */,
+				86FE202027560000006E6295 /* Finance */,
 			);
 			path = Core;
-			sourceTree = "<group>";
-		};
-		86FC10002755E000006E6295 /* Appearance */ = {
-			isa = PBXGroup;
-			children = (
-				86FC00012755E000006E6295 /* AppIconManager.swift */,
-				86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */,
-			);
-			path = Appearance;
 			sourceTree = "<group>";
 		};
 		86F910102755B000006E6295 /* Security */ = {
@@ -591,6 +636,71 @@
 			path = Markets;
 			sourceTree = "<group>";
 		};
+		86FC10002755E000006E6295 /* Appearance */ = {
+			isa = PBXGroup;
+			children = (
+				86FC00012755E000006E6295 /* AppIconManager.swift */,
+				86FD00012755F000006E6295 /* SaltAccessibleDesign.swift */,
+			);
+			path = Appearance;
+			sourceTree = "<group>";
+		};
+		86FE100027560000006E6295 /* Education */ = {
+			isa = PBXGroup;
+			children = (
+				86FE000D27560000006E6295 /* SaltTipViewStyle.swift */,
+				86FE000F27560000006E6295 /* SaltLessonDetentSheet.swift */,
+				86FE001127560000006E6295 /* SaltAcademyHubView.swift */,
+			);
+			path = Education;
+			sourceTree = "<group>";
+		};
+		86FE101027560000006E6295 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				86FE001327560000006E6295 /* SaltOnboardingView.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		86FE102027560000006E6295 /* Finance */ = {
+			isa = PBXGroup;
+			children = (
+				86FE001727560000006E6295 /* UBIPaperTradingSheet.swift */,
+				86FE001B27560000006E6295 /* PlaidLinkAccountsSheet.swift */,
+			);
+			path = Finance;
+			sourceTree = "<group>";
+		};
+		86FE200027560000006E6295 /* Education */ = {
+			isa = PBXGroup;
+			children = (
+				86FE000127560000006E6295 /* SaltExperienceMode.swift */,
+				86FE000327560000006E6295 /* SaltEducationModels.swift */,
+				86FE000527560000006E6295 /* SaltCurriculumCatalog.swift */,
+				86FE000727560000006E6295 /* SaltAcademyStore.swift */,
+			);
+			path = Education;
+			sourceTree = "<group>";
+		};
+		86FE201027560000006E6295 /* Tips */ = {
+			isa = PBXGroup;
+			children = (
+				86FE000927560000006E6295 /* SaltTipCoordinator.swift */,
+				86FE000B27560000006E6295 /* SaltTips.swift */,
+			);
+			path = Tips;
+			sourceTree = "<group>";
+		};
+		86FE202027560000006E6295 /* Finance */ = {
+			isa = PBXGroup;
+			children = (
+				86FE001527560000006E6295 /* UBIPaperTradingService.swift */,
+				86FE001927560000006E6295 /* PlaidPortfolioService.swift */,
+			);
+			path = Finance;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -610,6 +720,7 @@
 			packageProductDependencies = (
 				86A000022753E3EA002BD765 /* SocketIO */,
 				86D0001127558000006E6295 /* SaltMediaCore */,
+				79FF87A54550BDEE361DD3C4 /* BitcoinDevKit */,
 			);
 			productName = Salt;
 			productReference = 862133032753E3E8002BD765 /* Salt.app */;
@@ -665,7 +776,8 @@
 			);
 			mainGroup = 862132FA2753E3E8002BD765;
 			packageReferences = (
-				86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */,
+				86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket.io-client-swift" */,
+				D3EAB1766DBB2B3A6B15FCB8 /* XCRemoteSwiftPackageReference "bdk-swift" */,
 				86D0001027558000006E6295 /* XCLocalSwiftPackageReference "LocalPackages/SaltMediaCore" */,
 			);
 			productRefGroup = 862133042753E3E8002BD765 /* Products */;
@@ -687,6 +799,7 @@
 				8621330B2753E3EA002BD765 /* Assets.xcassets in Resources */,
 				86E0000227559000006E6295 /* Salt.icon in Resources */,
 				86A000052753E3EA002BD765 /* PrivacyInfo.xcprivacy in Resources */,
+				86FF000227562000006E6295 /* FFmpegCompliance in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -768,6 +881,7 @@
 				86D0060827558000006E6295 /* MediaInspectorSheet.swift in Sources */,
 				86D0060A27558000006E6295 /* MediaEngineSettingsView.swift in Sources */,
 				86F800022755A000006E6295 /* WalletSegmentedControl.swift in Sources */,
+				8A7E000227560100006E6295 /* EdgeRevealPanel.swift in Sources */,
 				86F800042755A000006E6295 /* WalletAssetRail.swift in Sources */,
 				86F800062755A000006E6295 /* SaltQRScannerView.swift in Sources */,
 				86F800082755A000006E6295 /* NFCNDEFScannerController.swift in Sources */,
@@ -796,6 +910,20 @@
 				86FC00022755E000006E6295 /* AppIconManager.swift in Sources */,
 				86FC00042755E000006E6295 /* AppIconPickerView.swift in Sources */,
 				86FD00022755F000006E6295 /* SaltAccessibleDesign.swift in Sources */,
+				86FE000227560000006E6295 /* SaltExperienceMode.swift in Sources */,
+				86FE000427560000006E6295 /* SaltEducationModels.swift in Sources */,
+				86FE000627560000006E6295 /* SaltCurriculumCatalog.swift in Sources */,
+				86FE000827560000006E6295 /* SaltAcademyStore.swift in Sources */,
+				86FE000A27560000006E6295 /* SaltTipCoordinator.swift in Sources */,
+				86FE000C27560000006E6295 /* SaltTips.swift in Sources */,
+				86FE000E27560000006E6295 /* SaltTipViewStyle.swift in Sources */,
+				86FE001027560000006E6295 /* SaltLessonDetentSheet.swift in Sources */,
+				86FE001227560000006E6295 /* SaltAcademyHubView.swift in Sources */,
+				86FE001427560000006E6295 /* SaltOnboardingView.swift in Sources */,
+				86FE001627560000006E6295 /* UBIPaperTradingService.swift in Sources */,
+				86FE001827560000006E6295 /* UBIPaperTradingSheet.swift in Sources */,
+				86FE001A27560000006E6295 /* PlaidPortfolioService.swift in Sources */,
+				86FE001C27560000006E6295 /* PlaidLinkAccountsSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -812,6 +940,10 @@
 				86FB00042755D000006E6295 /* PortfolioBalanceAggregatorTests.swift in Sources */,
 				86FC00062755E000006E6295 /* AppIconManagerTests.swift in Sources */,
 				86FD00042755F000006E6295 /* SaltAccessibilityContrastTests.swift in Sources */,
+				86FE001E27560000006E6295 /* SaltAcademyAndMedalsTests.swift in Sources */,
+				86FE002027560000006E6295 /* UBIPaperTradingTests.swift in Sources */,
+				86FE002227560000006E6295 /* PlaidAndNetWorthTests.swift in Sources */,
+				86FF000427562000006E6295 /* FFmpegComplianceBundleTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -977,8 +1109,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -995,6 +1127,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SALT_ENABLE_BDK";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "main/Salt/Media/NativeBridges/Salt-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
@@ -1031,8 +1164,8 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -1049,6 +1182,7 @@
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SALT_ENABLE_BDK";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "main/Salt/Media/NativeBridges/Salt-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
@@ -1144,7 +1278,7 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */ = {
+		86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket.io-client-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/socketio/socket.io-client-swift";
 			requirement = {
@@ -1152,12 +1286,25 @@
 				minimumVersion = 16.1.1;
 			};
 		};
+		D3EAB1766DBB2B3A6B15FCB8 /* XCRemoteSwiftPackageReference "bdk-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/bitcoindevkit/bdk-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.2.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		79FF87A54550BDEE361DD3C4 /* BitcoinDevKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D3EAB1766DBB2B3A6B15FCB8 /* XCRemoteSwiftPackageReference "bdk-swift" */;
+			productName = BitcoinDevKit;
+		};
 		86A000022753E3EA002BD765 /* SocketIO */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket" */;
+			package = 86A000012753E3EA002BD765 /* XCRemoteSwiftPackageReference "socket.io-client-swift" */;
 			productName = SocketIO;
 		};
 		86D0001127558000006E6295 /* SaltMediaCore */ = {

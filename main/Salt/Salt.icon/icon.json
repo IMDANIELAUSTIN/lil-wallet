@@ -1,6 +1,8 @@
 {
+  "color-space-for-untagged-svg-colors" : "display-p3",
   "features" : [
-    "refractivity"
+    "refractivity",
+    "specular-location"
   ],
   "fill-specializations" : [
     {
@@ -11,11 +13,47 @@
     {
       "appearance" : "dark",
       "value" : {
-        "automatic-gradient" : "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+        "automatic-gradient" : "srgb:0.00000,0.06596,0.12367,1.00000"
       }
     }
   ],
   "groups" : [
+    {
+      "blend-mode" : "hard-light",
+      "hidden-specializations" : [
+        {
+          "value" : false
+        },
+        {
+          "appearance" : "tinted",
+          "value" : true
+        }
+      ],
+      "layers" : [
+        {
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Glass Refraction.svg",
+          "name" : "Glass Refraction"
+        }
+      ],
+      "lighting" : "combined",
+      "name" : "Group",
+      "refractivity" : {
+        "depth" : 1,
+        "enabled" : true,
+        "strength" : 1
+      },
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    },
     {
       "blend-mode" : "normal",
       "blur-material" : null,
@@ -23,6 +61,7 @@
         {
           "blend-mode" : "darken",
           "fill" : "none",
+          "hidden" : false,
           "image-name" : "salt shaker1.png",
           "name" : "salt shaker1",
           "opacity" : 0.48,
@@ -35,6 +74,7 @@
           }
         },
         {
+          "hidden" : false,
           "image-name" : "salt shaker1.png",
           "name" : "salt shaker1",
           "position" : {
@@ -64,16 +104,74 @@
       }
     },
     {
+      "blend-mode" : "plus-lighter",
+      "blur-material" : 0.5,
+      "hidden-specializations" : [
+        {
+          "value" : false
+        },
+        {
+          "appearance" : "light",
+          "value" : false
+        }
+      ],
+      "layers" : [
+        {
+          "glass" : false,
+          "image-name" : "Salt Clear Beta App Icon Template.png",
+          "name" : "Salt Clear Beta App Icon Template",
+          "position" : {
+            "scale" : 0.5,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "refractivity" : {
+        "depth" : 0,
+        "enabled" : true,
+        "strength" : 0.5
+      },
+      "shadow" : {
+        "kind" : "layer-color",
+        "opacity" : 0.5
+      },
+      "specular" : "inside",
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    },
+    {
       "blend-mode" : "hard-light",
       "blur-material" : 1,
-      "hidden" : false,
+      "hidden-specializations" : [
+        {
+          "value" : false
+        },
+        {
+          "appearance" : "light",
+          "value" : true
+        },
+        {
+          "appearance" : "dark",
+          "value" : true
+        },
+        {
+          "appearance" : "tinted",
+          "value" : true
+        }
+      ],
       "layers" : [
         {
           "blend-mode" : "soft-light",
           "fill" : {
             "solid" : "extended-gray:1.00000,1.00000"
           },
-          "glass" : false,
+          "glass" : true,
           "hidden" : false,
           "image-name" : "Gridlines 2.svg",
           "name" : "Gridlines 2",
@@ -84,7 +182,7 @@
           "glass" : true,
           "hidden-specializations" : [
             {
-              "value" : false
+              "value" : true
             },
             {
               "appearance" : "tinted",
@@ -118,7 +216,7 @@
         {
           "value" : {
             "depth" : 0,
-            "enabled" : false,
+            "enabled" : true,
             "strength" : 0.5
           }
         },

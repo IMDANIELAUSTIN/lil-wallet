@@ -15,6 +15,31 @@ enum MarketAssetClass: String, Codable, Sendable {
     case crypto
 }
 
+enum SaltAssetUtilityCategory: String, CaseIterable, Identifiable, Codable, Sendable {
+    case cashAndStablecoin = "Cash & Stablecoins"
+    case bondAndTreasury = "Bonds & Treasuries"
+    case broadETF = "Broad ETFs"
+    case individualStock = "Stocks"
+    case digitalAsset = "Crypto"
+
+    var id: String { rawValue }
+
+    var utilityNote: String {
+        switch self {
+        case .cashAndStablecoin:
+            return "1:1 liquid stability for near-term spending and emergency reserves."
+        case .bondAndTreasury:
+            return "Fixed-income ballast prioritizing steady yield and capital preservation."
+        case .broadETF:
+            return "Diversified baskets owning hundreds of productive businesses at low cost."
+        case .individualStock:
+            return "Targeted equity ownership in specific companies you understand."
+        case .digitalAsset:
+            return "Open, 24/7 cryptographic settlement and programmable monetary rails."
+        }
+    }
+}
+
 enum MarketTimeRange: String, CaseIterable, Identifiable, Codable, Sendable {
     case oneDay = "1D"
     case oneWeek = "1W"
@@ -110,8 +135,31 @@ struct MarketCatalogItem: Identifiable, Equatable, Sendable {
     let name: String
     let exchange: String
     let assetClass: MarketAssetClass
+    let utilityCategory: SaltAssetUtilityCategory
     let seedPrice: Double
     let annualizedDrift: Double
+
+    init(
+        symbol: String,
+        name: String,
+        exchange: String,
+        assetClass: MarketAssetClass,
+        utilityCategory: SaltAssetUtilityCategory? = nil,
+        seedPrice: Double,
+        annualizedDrift: Double
+    ) {
+        self.symbol = symbol
+        self.name = name
+        self.exchange = exchange
+        self.assetClass = assetClass
+        if let utilityCategory {
+            self.utilityCategory = utilityCategory
+        } else {
+            self.utilityCategory = assetClass == .crypto ? .digitalAsset : .individualStock
+        }
+        self.seedPrice = seedPrice
+        self.annualizedDrift = annualizedDrift
+    }
 }
 
 /// Pure normalized % comparison and equity-market-hours carry-forward engine so 24/7 crypto
@@ -187,16 +235,19 @@ final class MarketDataService {
     private static let watchlistDefaultsKey = "salt.watchlist.symbols.v1"
 
     static let catalog: [MarketCatalogItem] = [
-        MarketCatalogItem(symbol: "BTC", name: "Bitcoin", exchange: "Crypto Spot", assetClass: .crypto, seedPrice: 96_400, annualizedDrift: 0.14),
-        MarketCatalogItem(symbol: "ETH", name: "Ethereum", exchange: "Crypto Spot", assetClass: .crypto, seedPrice: 3_420, annualizedDrift: 0.11),
-        MarketCatalogItem(symbol: "SOL", name: "Solana", exchange: "Crypto Spot", assetClass: .crypto, seedPrice: 218, annualizedDrift: 0.18),
-        MarketCatalogItem(symbol: "USDC", name: "USD Coin", exchange: "Circle Arc", assetClass: .crypto, seedPrice: 1.00, annualizedDrift: 0.001),
-        MarketCatalogItem(symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ", assetClass: .stock, seedPrice: 238, annualizedDrift: 0.08),
-        MarketCatalogItem(symbol: "NVDA", name: "NVIDIA Corp.", exchange: "NASDAQ", assetClass: .stock, seedPrice: 142, annualizedDrift: 0.22),
-        MarketCatalogItem(symbol: "SPY", name: "SPDR S&P 500 ETF", exchange: "NYSE Arca", assetClass: .stock, seedPrice: 604, annualizedDrift: 0.06),
-        MarketCatalogItem(symbol: "QQQ", name: "Invesco QQQ Trust", exchange: "NASDAQ", assetClass: .stock, seedPrice: 522, annualizedDrift: 0.09),
-        MarketCatalogItem(symbol: "COIN", name: "Coinbase Global", exchange: "NASDAQ", assetClass: .stock, seedPrice: 295, annualizedDrift: 0.16),
-        MarketCatalogItem(symbol: "MSFT", name: "Microsoft Corp.", exchange: "NASDAQ", assetClass: .stock, seedPrice: 446, annualizedDrift: 0.07)
+        MarketCatalogItem(symbol: "SGOV", name: "iShares 0-3 Month Treasury Bond ETF", exchange: "NYSE Arca", assetClass: .stock, utilityCategory: .bondAndTreasury, seedPrice: 100.45, annualizedDrift: 0.045),
+        MarketCatalogItem(symbol: "BND", name: "Vanguard Total Bond Market ETF", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .bondAndTreasury, seedPrice: 73.20, annualizedDrift: 0.04),
+        MarketCatalogItem(symbol: "VTI", name: "Vanguard Total Stock Market ETF", exchange: "NYSE Arca", assetClass: .stock, utilityCategory: .broadETF, seedPrice: 294, annualizedDrift: 0.075),
+        MarketCatalogItem(symbol: "SPY", name: "SPDR S&P 500 ETF", exchange: "NYSE Arca", assetClass: .stock, utilityCategory: .broadETF, seedPrice: 604, annualizedDrift: 0.06),
+        MarketCatalogItem(symbol: "QQQ", name: "Invesco QQQ Trust", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .broadETF, seedPrice: 522, annualizedDrift: 0.09),
+        MarketCatalogItem(symbol: "AAPL", name: "Apple Inc.", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .individualStock, seedPrice: 238, annualizedDrift: 0.08),
+        MarketCatalogItem(symbol: "MSFT", name: "Microsoft Corp.", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .individualStock, seedPrice: 446, annualizedDrift: 0.07),
+        MarketCatalogItem(symbol: "NVDA", name: "NVIDIA Corp.", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .individualStock, seedPrice: 142, annualizedDrift: 0.22),
+        MarketCatalogItem(symbol: "COIN", name: "Coinbase Global", exchange: "NASDAQ", assetClass: .stock, utilityCategory: .individualStock, seedPrice: 295, annualizedDrift: 0.16),
+        MarketCatalogItem(symbol: "BTC", name: "Bitcoin", exchange: "Crypto Spot", assetClass: .crypto, utilityCategory: .digitalAsset, seedPrice: 96_400, annualizedDrift: 0.14),
+        MarketCatalogItem(symbol: "ETH", name: "Ethereum", exchange: "Crypto Spot", assetClass: .crypto, utilityCategory: .digitalAsset, seedPrice: 3_420, annualizedDrift: 0.11),
+        MarketCatalogItem(symbol: "SOL", name: "Solana", exchange: "Crypto Spot", assetClass: .crypto, utilityCategory: .digitalAsset, seedPrice: 218, annualizedDrift: 0.18),
+        MarketCatalogItem(symbol: "USDC", name: "USD Coin", exchange: "Circle Arc", assetClass: .crypto, utilityCategory: .cashAndStablecoin, seedPrice: 1.00, annualizedDrift: 0.001)
     ]
 
     var watchlistSymbols: [String]

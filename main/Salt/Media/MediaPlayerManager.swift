@@ -3,9 +3,8 @@
 //  Salt
 //
 //  Centralized @MainActor hybrid playback orchestrator routing seamlessly across:
-//  - Tier 1: Apple AVPlayer (zero-overhead hardware H.264/HEVC/Dolby Vision/AV1/Atmos DD+)
+//  - Tier 1: Apple AVPlayer (zero-overhead hardware H.264/HEVC/AV1 and system-managed HDR/spatial audio)
 //  - Tier 2: FFmpeg + VideoToolbox + AVSampleBufferDisplayLayer (VP9, VVC, dav1d AV1, MKV/WebM, ASS subs)
-//  - Tier 2+DAA: DolbyAC4HybridBackend (DAAPlay + AVAudioEngine binaural AC-4)
 //  Preserves seamless Liquid Glass MiniPlayer, ExpandedPlayer, Video-Off, PiP, and Fullscreen transitions.
 //
 
@@ -24,7 +23,6 @@ final class MediaPlayerManager: ObservableObject {
     // MARK: - Backends & Shared Engine Access
     private let nativeBackend = NativeAVPlayerBackend()
     private var activeBackend: any MediaPlaybackBackend
-    let dolbyAC4Engine = DolbyAC4AudioEngine()
     let dolbyAudioSystem = DolbyAudioSystemManager.shared
 
     var player: AVPlayer {
@@ -166,7 +164,7 @@ final class MediaPlayerManager: ObservableObject {
                 self?.handleItemEnded()
             },
             onSubtitleChanged: { [weak self] cue in
-                withAnimation(.easeInOut(duration: 0.14)) {
+                withAnimation(OrchardMotion.snappy) {
                     self?.activeSubtitleCue = cue
                 }
             },
@@ -281,8 +279,6 @@ final class MediaPlayerManager: ObservableObject {
 
             let sessionProfile: AudioSessionProfile = {
                 switch route {
-                case .dolbyAC4Hybrid:
-                    return .dolbyAC4Binaural
                 case .nativeAVPlayer, .ffmpegSampleBuffer:
                     return (meta?.hasDolbyAtmos == true) ? .dolbyAtmosMultichannel : .standard
                 }
@@ -295,8 +291,6 @@ final class MediaPlayerManager: ObservableObject {
                 chosenBackend = self.nativeBackend
             case .ffmpegSampleBuffer:
                 chosenBackend = FFmpegSampleBufferBackend()
-            case .dolbyAC4Hybrid(let useFFmpegVideo):
-                chosenBackend = DolbyAC4HybridBackend(daaEngine: self.dolbyAC4Engine, useFFmpegVideo: useFFmpegVideo)
             }
 
             self.activeBackend = chosenBackend
@@ -336,7 +330,7 @@ final class MediaPlayerManager: ObservableObject {
         artworkLoadTask?.cancel()
 
         if let cachedPalette = ArtworkPaletteExtractor.shared.cachedPalette(for: item.artworkURL) {
-            withAnimation(.easeInOut(duration: 0.45)) {
+            withAnimation(OrchardMotion.snappy) {
                 self.ambientPalette = cachedPalette
             }
             self.currentArtworkImage = ArtworkPaletteExtractor.shared.cachedImage(for: item.artworkURL)
@@ -348,7 +342,7 @@ final class MediaPlayerManager: ObservableObject {
             let (image, palette) = await ArtworkPaletteExtractor.shared.loadArtworkAndPalette(for: item.artworkURL)
             guard let self, !Task.isCancelled, self.currentItem?.id == item.id else { return }
             self.currentArtworkImage = image
-            withAnimation(.easeInOut(duration: 0.5)) {
+            withAnimation(OrchardMotion.snappy) {
                 self.ambientPalette = palette
             }
             self.syncNowPlayingInfo()
@@ -460,7 +454,7 @@ final class MediaPlayerManager: ObservableObject {
 
     func toggleVideoOutput() {
         guard let item = currentItem, item.kind.isVideoCapable else { return }
-        withAnimation(.interpolatingSpring(duration: 0.35, bounce: 0, initialVelocity: 0)) {
+        withAnimation(OrchardMotion.snappy) {
             isVideoEnabled.toggle()
         }
     }

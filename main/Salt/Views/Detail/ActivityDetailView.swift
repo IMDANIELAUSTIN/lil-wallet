@@ -29,7 +29,7 @@ struct ActivityDetailView: View {
                             .font(.system(size: 50, weight: .bold, design: appFont))
                             .multilineTextAlignment(.center)
                             .contentTransition(.numericText(value: transaction.transactionValue()))
-                            .animation(.default, value: transaction.transactionValue())
+                            .animation(OrchardMotion.snappy, value: transaction.transactionValue())
                         
                         Button {
                             merchantNameInput = wallet.merchantName(for: transaction)
@@ -122,7 +122,7 @@ struct ActivityDetailView: View {
                         Text(wallet.formatCurrency(value: transaction.transactionValue()))
                             .font(.system(.headline, design: appFont))
                             .contentTransition(.numericText(value: transaction.transactionValue()))
-                            .animation(.default, value: transaction.transactionValue())
+                            .animation(OrchardMotion.snappy, value: transaction.transactionValue())
                     }
                     
                     HStack {
@@ -133,7 +133,7 @@ struct ActivityDetailView: View {
                             .font(.system(.body, design: appFont))
                             .foregroundStyle(.secondary)
                             .contentTransition(.numericText(value: transaction.fee?.feePrice() ?? 0))
-                            .animation(.default, value: transaction.fee?.feePrice() ?? 0)
+                            .animation(OrchardMotion.snappy, value: transaction.fee?.feePrice() ?? 0)
                     }
                 }
                 .padding(.vertical, 2)
@@ -145,7 +145,7 @@ struct ActivityDetailView: View {
                     Text(wallet.formatCurrency(value: transaction.fullTotalValue()))
                         .font(.system(.headline, design: appFont))
                         .contentTransition(.numericText(value: transaction.fullTotalValue()))
-                        .animation(.default, value: transaction.fullTotalValue())
+                        .animation(OrchardMotion.snappy, value: transaction.fullTotalValue())
                 }
                 .padding(.vertical, 2)
             })
@@ -178,7 +178,7 @@ struct ActivityDetailView: View {
                             Text(wallet.formatCurrency(value: transactionPrice))
                                 .font(.system(.headline, design: appFont))
                                 .contentTransition(.numericText(value: transactionPrice))
-                                .animation(.default, value: transactionPrice)
+                                .animation(OrchardMotion.snappy, value: transactionPrice)
                         }
                     }
                 }, header: {

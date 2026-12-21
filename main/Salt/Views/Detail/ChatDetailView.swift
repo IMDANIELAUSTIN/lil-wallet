@@ -904,7 +904,7 @@ public struct ChatDetailView: View {
                 sendFlightNamespace: isSender ? bubbleNamespace : nil,
                 sendFlightID: isSender ? message.id : nil
             ) {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                withAnimation(OrchardMotion.snappy) {
                     viewerImage = IdentifiableURL(id: message.id, urls: imageURLs, startIndex: 0)
                 }
             }
@@ -966,7 +966,7 @@ public struct ChatDetailView: View {
     }
 
     private var bubbleTransitionAnimation: Animation {
-        .interpolatingSpring(duration: 0.3, bounce: 0, initialVelocity: 0)
+        OrchardMotion.snappy
     }
 
     private func resolvedTransport(for message: ChatMessage) -> MessageTransport {
@@ -1277,7 +1277,7 @@ public struct ChatDetailView: View {
 
                         if trayFlightIDByAttachmentID.isEmpty {
                             Button {
-                                withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) {
+                                withAnimation(OrchardMotion.snappy) {
                                     pendingAttachments.removeAll { $0.id == attachment.id }
                                 }
                             } label: {
@@ -1324,7 +1324,7 @@ public struct ChatDetailView: View {
                     Button {
                         let urls = ChatSampleAssetGenerator.samplePhotoURLs()
                         if let first = urls.first, let data = try? Data(contentsOf: first), let img = UIImage(data: data) {
-                            withAnimation(.spring(response: 0.36, dampingFraction: 0.8)) {
+                            withAnimation(OrchardMotion.snappy) {
                                 pendingAttachments.append(PendingAttachment(kind: .image, fileURL: first, thumbnail: img))
                             }
                         }
