@@ -120,7 +120,10 @@ enum BitcoinWalletError: LocalizedError, Equatable, Sendable {
     case invalidMnemonic
     case walletNotInitialized
     case insufficientFunds
+<<<<<<< Updated upstream
     case signingIncomplete
+=======
+>>>>>>> Stashed changes
     case mainnetReviewRequired
 
     var errorDescription: String? {
@@ -135,8 +138,11 @@ enum BitcoinWalletError: LocalizedError, Equatable, Sendable {
             return "Create or import a Bitcoin vault key first."
         case .insufficientFunds:
             return "Balance is insufficient to cover the amount plus mining fee."
+<<<<<<< Updated upstream
         case .signingIncomplete:
             return "Unable to finalize Bitcoin PSBT signature with the sovereign key."
+=======
+>>>>>>> Stashed changes
         case .mainnetReviewRequired:
             return "Complete the Pre-Mainnet Cryptographic Review & Recovery Drill confirmation before using real Mainnet funds."
         }
@@ -155,6 +161,7 @@ struct SealedBitcoinDescriptorMaterial: Codable, Sendable {
     let entropyReceipt: EntropyForgeReceipt?
     var backupVerified: Bool?
     let mnemonicWords: String?
+<<<<<<< Updated upstream
 
     init(
         externalDescriptor: String,
@@ -181,6 +188,8 @@ struct SealedBitcoinDescriptorMaterial: Codable, Sendable {
         self.backupVerified = backupVerified
         self.mnemonicWords = mnemonicWords
     }
+=======
+>>>>>>> Stashed changes
 }
 
 @MainActor
@@ -209,7 +218,10 @@ final class BitcoinWalletService {
     #if canImport(BitcoinDevKit)
     private var bdkWallet: BitcoinDevKit.Wallet?
     private var bdkPersister: Persister?
+<<<<<<< Updated upstream
     private var loadedWalletNetwork: BitcoinNetworkRail?
+=======
+>>>>>>> Stashed changes
     #endif
 
     private let customStorageDirectory: URL?
@@ -237,14 +249,19 @@ final class BitcoinWalletService {
 
     func syncWithGlobalEnvironment(_ env: SaltNetworkEnvironment) {
         let nextRail: BitcoinNetworkRail = (env == .mainnet) ? .mainnet : .signet
+<<<<<<< Updated upstream
         guard nextRail != selectedNetwork else {
             refreshStoredDescriptorState()
             return
         }
+=======
+        guard nextRail != selectedNetwork else { return }
+>>>>>>> Stashed changes
         selectedNetwork = nextRail
         #if canImport(BitcoinDevKit)
         bdkWallet = nil
         bdkPersister = nil
+<<<<<<< Updated upstream
         loadedWalletNetwork = nil
         #endif
         transactions = []
@@ -263,6 +280,16 @@ final class BitcoinWalletService {
         } else {
             dir = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
         }
+=======
+        #endif
+        transactions = []
+        balance = BitcoinBalanceSummary(confirmedSats: 0, unconfirmedSats: 0)
+        refreshStoredDescriptorState()
+    }
+
+    private func storageURL(for network: BitcoinNetworkRail) -> URL {
+        let dir = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
+>>>>>>> Stashed changes
         return dir.appendingPathComponent("\(Self.seedFilePrefix)\(network.rawValue).sealed.bin")
     }
 
@@ -283,6 +310,7 @@ final class BitcoinWalletService {
 
     // MARK: - Provision, Load, and Import
 
+<<<<<<< Updated upstream
     /// Default quick creation or load using Apple's hardware CSPRNG (24-word BIP-39 + BIP-84 Native SegWit default).
     func createOrLoadSovereignWallet(
         scriptStandard: BitcoinScriptStandard? = nil,
@@ -316,6 +344,14 @@ final class BitcoinWalletService {
 
         let url = storageURL(for: network)
         let (_, netKind) = Self.bdkNetwork(for: network)
+=======
+    /// Default quick creation or load using Apple's hardware CSPRNG (24-word BIP-39 + BIP-84 Native SegWit).
+    func createOrLoadSovereignWallet() async throws {
+        statusMessage = nil
+
+        #if canImport(BitcoinDevKit)
+        let url = storageURL(for: selectedNetwork)
+>>>>>>> Stashed changes
 
         if let encrypted = try? Data(contentsOf: url),
            let sealed = try? await HybridPQVault.shared.unsealCodable(
@@ -323,6 +359,7 @@ final class BitcoinWalletService {
                from: encrypted,
                context: Self.vaultContext
            ) {
+<<<<<<< Updated upstream
             if sealed.externalDescriptor.hasPrefix("pending-bdk-") ||
                 sealed.internalDescriptor.hasPrefix("pending-bdk-") ||
                 (try? Descriptor(descriptor: sealed.externalDescriptor, networkKind: netKind)) == nil ||
@@ -334,6 +371,14 @@ final class BitcoinWalletService {
                 if syncAfterLoad {
                     await syncEsplora()
                 }
+=======
+            if sealed.externalDescriptor.hasPrefix("pending-bdk-") {
+                // Clean up pre-BDK placeholder so user receives a genuine BDK wallet
+                cleanupStoredVaultFiles(for: selectedNetwork)
+            } else {
+                try loadWalletFromSealedMaterial(sealed, network: selectedNetwork)
+                await syncEsplora()
+>>>>>>> Stashed changes
                 return
             }
         }
@@ -345,11 +390,18 @@ final class BitcoinWalletService {
         _ = try await provisionSovereignWallet(
             entropy: entropy,
             passphrase: "",
+<<<<<<< Updated upstream
             scriptStandard: scriptStandard ?? selectedScriptStandard,
             isolationMode: selectedIsolationMode,
             entropyReceipt: receipt,
             network: network,
             syncAfterLoad: syncAfterLoad
+=======
+            scriptStandard: .bip84NativeSegWit,
+            isolationMode: .unifiedMultiChain,
+            entropyReceipt: receipt,
+            network: selectedNetwork
+>>>>>>> Stashed changes
         )
         #else
         throw BitcoinWalletError.sdkNotLinked
@@ -365,8 +417,12 @@ final class BitcoinWalletService {
         scriptStandard: BitcoinScriptStandard,
         isolationMode: SaltSeedIsolationMode,
         entropyReceipt: EntropyForgeReceipt,
+<<<<<<< Updated upstream
         network: BitcoinNetworkRail? = nil,
         syncAfterLoad: Bool = true
+=======
+        network: BitcoinNetworkRail? = nil
+>>>>>>> Stashed changes
     ) async throws -> String {
         statusMessage = nil
         let targetNetwork = network ?? selectedNetwork
@@ -391,9 +447,13 @@ final class BitcoinWalletService {
             backupVerified: false,
             network: targetNetwork
         )
+<<<<<<< Updated upstream
         if syncAfterLoad {
             await syncEsplora()
         }
+=======
+        await syncEsplora()
+>>>>>>> Stashed changes
         return mnemonicPhrase
         #else
         throw BitcoinWalletError.sdkNotLinked
@@ -406,8 +466,12 @@ final class BitcoinWalletService {
         passphrase: String,
         scriptStandard: BitcoinScriptStandard,
         isolationMode: SaltSeedIsolationMode,
+<<<<<<< Updated upstream
         network: BitcoinNetworkRail? = nil,
         syncAfterLoad: Bool = true
+=======
+        network: BitcoinNetworkRail? = nil
+>>>>>>> Stashed changes
     ) async throws {
         statusMessage = nil
         let normalized = mnemonicPhrase
@@ -451,9 +515,13 @@ final class BitcoinWalletService {
             backupVerified: true,
             network: targetNetwork
         )
+<<<<<<< Updated upstream
         if syncAfterLoad {
             await syncEsplora()
         }
+=======
+        await syncEsplora()
+>>>>>>> Stashed changes
         #else
         throw BitcoinWalletError.sdkNotLinked
         #endif
@@ -601,19 +669,30 @@ final class BitcoinWalletService {
 
         do {
             let request = try wallet.startFullScan().build()
+<<<<<<< Updated upstream
             let (update, estimates) = try await Task.detached(priority: .userInitiated) {
                 let client = EsploraClient(url: endpoint, proxy: nil, timeout: timeout)
+=======
+            let endpoint = selectedNetwork.esploraEndpoint
+
+            let (update, estimates) = try await Task.detached(priority: .userInitiated) {
+                let client = EsploraClient(url: endpoint, proxy: nil, timeout: 15)
+>>>>>>> Stashed changes
                 let update = try client.fullScan(request: request, stopGap: 20, parallelRequests: 4)
                 let fees = try? client.getFeeEstimates()
                 return (update, fees)
             }.value
 
+<<<<<<< Updated upstream
             guard bdkWallet === wallet, selectedNetwork == targetNetwork else { return }
+=======
+>>>>>>> Stashed changes
             try wallet.applyUpdate(update: update)
             if let persister = bdkPersister {
                 _ = try? wallet.persist(persister: persister)
             }
 
+<<<<<<< Updated upstream
             updateBalance(from: wallet)
             let freshUnused = wallet.nextUnusedAddress(keychain: .external)
             if freshUnused.address.description != currentReceiveAddress {
@@ -625,6 +704,16 @@ final class BitcoinWalletService {
             updateFeePresets(from: estimates)
             refreshTransactionHistory(from: wallet)
             statusMessage = "Synced \(targetNetwork.displayName)"
+=======
+            let bal = wallet.balance()
+            balance = BitcoinBalanceSummary(
+                confirmedSats: bal.confirmed.toSat(),
+                unconfirmedSats: (bal.trustedPending.toSat() + bal.untrustedPending.toSat())
+            )
+            updateFeePresets(from: estimates)
+            refreshTransactionHistory(from: wallet)
+            statusMessage = "Synced \(selectedNetwork.displayName)"
+>>>>>>> Stashed changes
         } catch {
             guard selectedNetwork == targetNetwork else { return }
             statusMessage = "Sync failed: \(error.localizedDescription)"
@@ -657,13 +746,18 @@ final class BitcoinWalletService {
             throw BitcoinWalletError.walletNotInitialized
         }
 
+<<<<<<< Updated upstream
         let targetNetwork = selectedNetwork
         let (bdkNet, _) = Self.bdkNetwork(for: targetNetwork)
+=======
+        let (bdkNet, _) = Self.bdkNetwork(for: selectedNetwork)
+>>>>>>> Stashed changes
         let recipient: Address
         do {
             recipient = try Address(address: trimmed, network: bdkNet)
         } catch {
             throw BitcoinWalletError.invalidAddress
+<<<<<<< Updated upstream
         }
         guard recipient.isValidForNetwork(network: bdkNet) else {
             throw BitcoinWalletError.invalidAddress
@@ -682,6 +776,15 @@ final class BitcoinWalletService {
         } catch CreateTxError.CoinSelection(let message) where message.localizedCaseInsensitiveContains("insufficient") {
             throw BitcoinWalletError.insufficientFunds
         }
+=======
+        }
+
+        let feeRateObj = try FeeRate.fromSatPerVb(satVb: UInt64(max(1, feeRate)))
+        let psbt = try TxBuilder()
+            .addRecipient(script: recipient.scriptPubkey(), amount: Amount.fromSat(satoshi: amountSats))
+            .feeRate(feeRate: feeRateObj)
+            .finish(wallet: wallet)
+>>>>>>> Stashed changes
 
         let finalized = try wallet.sign(psbt: psbt)
         guard finalized else {
@@ -689,11 +792,18 @@ final class BitcoinWalletService {
         }
         let tx = try psbt.extractTx()
         let txid = tx.computeTxid().description
+<<<<<<< Updated upstream
         let endpoint = targetNetwork.esploraEndpoint
         let timeout = Self.esploraTimeoutSeconds
 
         try await Task.detached(priority: .userInitiated) {
             let client = EsploraClient(url: endpoint, proxy: nil, timeout: timeout)
+=======
+        let endpoint = selectedNetwork.esploraEndpoint
+
+        try await Task.detached(priority: .userInitiated) {
+            let client = EsploraClient(url: endpoint, proxy: nil, timeout: 15)
+>>>>>>> Stashed changes
             try client.broadcast(transaction: tx)
         }.value
 
@@ -753,6 +863,7 @@ final class BitcoinWalletService {
         }
     }
 
+<<<<<<< Updated upstream
     private func updateBalance(from wallet: BitcoinDevKit.Wallet) {
         let bal = wallet.balance()
         balance = BitcoinBalanceSummary(
@@ -761,6 +872,8 @@ final class BitcoinWalletService {
         )
     }
 
+=======
+>>>>>>> Stashed changes
     private func persistAndActivateWallet(
         mnemonic: Mnemonic,
         mnemonicPhrase: String,
@@ -846,7 +959,10 @@ final class BitcoinWalletService {
 
         bdkWallet = loaded
         bdkPersister = persister
+<<<<<<< Updated upstream
         loadedWalletNetwork = network
+=======
+>>>>>>> Stashed changes
         hasSovereignWallet = true
         selectedScriptStandard = sealed.scriptStandard ?? .bip86Taproot
         selectedIsolationMode = sealed.isolationMode ?? .unifiedMultiChain
@@ -869,7 +985,15 @@ final class BitcoinWalletService {
         _ = try? loaded.persist(persister: persister)
         currentReceiveAddress = info.address.description
 
+<<<<<<< Updated upstream
         updateBalance(from: loaded)
+=======
+        let bal = loaded.balance()
+        balance = BitcoinBalanceSummary(
+            confirmedSats: bal.confirmed.toSat(),
+            unconfirmedSats: (bal.trustedPending.toSat() + bal.untrustedPending.toSat())
+        )
+>>>>>>> Stashed changes
         refreshTransactionHistory(from: loaded)
     }
 
