@@ -65,6 +65,7 @@ struct DecodedPaymentPayload: Equatable, Sendable {
         case bitcoinAddress(address: String, amountBTC: String?)
         case lightningInvoice(invoice: String)
         case cashuToken(token: String)
+        case cashuEncryptedEnvelope(envelopeData: Data)
         case cashuPaymentRequest(request: String)
         case cashuMoneyOrderURL(url: String, checkId: UUID?)
         case saltMultiAddressPayCard(MultiAddressPayCardPayload)
@@ -79,7 +80,7 @@ struct DecodedPaymentPayload: Equatable, Sendable {
             return .ethereum
         case .bitcoinAddress, .lightningInvoice:
             return .bitcoin
-        case .cashuToken, .cashuPaymentRequest, .cashuMoneyOrderURL:
+        case .cashuToken, .cashuEncryptedEnvelope, .cashuPaymentRequest, .cashuMoneyOrderURL:
             return .ecash
         case .saltMultiAddressPayCard(let card):
             if card.enabledNetworks.contains(.bitcoin) && !card.enabledNetworks.contains(.ethereum) && !card.enabledNetworks.contains(.baseUSDC) {
@@ -106,6 +107,8 @@ struct DecodedPaymentPayload: Equatable, Sendable {
             return "Lightning Invoice"
         case .cashuToken:
             return "Cashu eCash Token"
+        case .cashuEncryptedEnvelope:
+            return "Protected Salt eCash Card"
         case .cashuPaymentRequest:
             return "Cashu Payment Request"
         case .cashuMoneyOrderURL:
@@ -129,6 +132,8 @@ struct DecodedPaymentPayload: Equatable, Sendable {
             return invoice
         case .cashuToken(let token):
             return token
+        case .cashuEncryptedEnvelope(let data):
+            return "Salt Security Code Protected (\(data.count)B)"
         case .cashuPaymentRequest(let request):
             return request
         case .cashuMoneyOrderURL(let url, _):
@@ -151,6 +156,8 @@ struct DecodedPaymentPayload: Equatable, Sendable {
             return parts.isEmpty ? nil : parts.joined(separator: " · ")
         case .bitcoinAddress(_, let amountBTC):
             return amountBTC.map { "\($0) BTC" }
+        case .cashuEncryptedEnvelope:
+            return "Requires sender's Salt Exchange Security Code to unlock"
         case .cashuMoneyOrderURL(_, let checkId):
             return checkId.map { "Encrypted Check #\($0.uuidString.prefix(8))" } ?? "Tap NTAG215 card to sweep"
         default:
@@ -178,7 +185,7 @@ struct DecodedPaymentPayload: Equatable, Sendable {
             return URL(string: "bitcoin:\(address)")
         case .lightningInvoice(let invoice):
             return URL(string: "lightning:\(invoice)")
-        case .ethereumENS, .cashuToken, .cashuPaymentRequest, .saltMultiAddressPayCard:
+        case .ethereumENS, .cashuToken, .cashuEncryptedEnvelope, .cashuPaymentRequest, .saltMultiAddressPayCard:
             return nil
         case .cashuMoneyOrderURL(let url, _):
             return URL(string: url)
@@ -204,7 +211,10 @@ enum WalletQRPayloadParser {
 
         let lowered = trimmed.lowercased()
 
-        // 1. Cashu eCash tokens
+        // 1. Salt Security-Code Encrypted eCash Envelopes & Cashu eCash tokens
+        if let sealedEnvelope = SaltExchangeSecurityCodeCodec.decodeTransportString(trimmed) {
+            return DecodedPaymentPayload(rawPayload: trimmed, kind: .cashuEncryptedEnvelope(envelopeData: sealedEnvelope))
+        }
         if lowered.hasPrefix("cashu:") {
             let token = String(trimmed.dropFirst("cashu:".count))
             if isCashuToken(token) {

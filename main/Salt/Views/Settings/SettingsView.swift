@@ -35,6 +35,21 @@ struct SettingsView: View {
     @State private var showingAcknowledgementsSheet = false
     @State private var showingPrivacyPolicySheet = false
     @State private var showingTermsSheet = false
+<<<<<<< Updated upstream
+=======
+    @State private var experienceModeStore = SaltExperienceModeStore.shared
+    @State private var academyStore = SaltAcademyStore.shared
+    @State private var paperService = UBIPaperTradingService.shared
+    @State private var plaidService = PlaidPortfolioService.shared
+    @State private var showingUBIPaperSheet = false
+    @State private var showingPlaidLinkSheet = false
+    @State private var showingAcademyHubSheet = false
+    @State private var securityPrefs = SaltSecurityPreferences.shared
+    @State private var autoRedeemMonitor = CashuAutoRedemptionMonitor.shared
+    @State private var cashuService = CashuWalletService.shared
+    @State private var manualRedeemStatus: String?
+    @AppStorage("salt.onboarding.completed.v1") private var onboardingCompleted = false
+>>>>>>> Stashed changes
 
     private var appVersionDisplay: String {
         let info = Bundle.main.infoDictionary
@@ -201,6 +216,88 @@ struct SettingsView: View {
                     Text("Network & Zero-Secret Relay")
                 } footer: {
                     Text("NFT indexing, market series, and Circle gas sponsorship route through your Salt Cloudflare Worker without storing secret keys on iOS.")
+                }
+
+                let pendingUnsettledCount = cashuService.pendingUnsettledReceiptIDs.count
+                Section {
+                    Toggle(isOn: Binding(
+                        get: { securityPrefs.requireAuthForAllTransactions },
+                        set: { securityPrefs.requireAuthForAllTransactions = $0 }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Require On-Device Authentication", systemImage: "faceid")
+                                .font(.system(.body, design: appFont))
+                            Text("Face ID, Touch ID, or device passcode for all sends, exchanges, NFC writes, Bluetooth transfers, and token claims (works offline).")
+                                .font(.system(.caption, design: appFont))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { securityPrefs.autoRedeemECashWhenOnline },
+                        set: { securityPrefs.autoRedeemECashWhenOnline = $0 }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Automatic eCash Redemption", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                                .font(.system(.body, design: appFont))
+                            Text("Automatically converts received Cashu eCash tokens into fresh settled satoshis when a data connection is available. Offline tokens stay safely on-device.")
+                                .font(.system(.caption, design: appFont))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    HStack {
+                        Label(
+                            autoRedeemMonitor.isNetworkOnline ? "Data Connection Available" : "Offline (Tokens Held On-Device)",
+                            systemImage: autoRedeemMonitor.isNetworkOnline ? "wifi" : "wifi.slash"
+                        )
+                        .font(.system(.caption, design: appFont).weight(.semibold))
+                        .foregroundStyle(
+                            autoRedeemMonitor.isNetworkOnline
+                                ? SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
+                                : .secondary
+                        )
+                        Spacer()
+                        Text("\(pendingUnsettledCount) pending")
+                            .font(.system(.caption, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if pendingUnsettledCount > 0 {
+                        Button {
+                            manualRedeemStatus = nil
+                            Task {
+                                let outcome = await autoRedeemMonitor.redeemAllPendingManually()
+                                if outcome.settledSats > 0 {
+                                    manualRedeemStatus = "Redeemed +\(outcome.settledSats) sats into your settled Cashu balance."
+                                } else if let err = outcome.errorMessage {
+                                    manualRedeemStatus = err
+                                }
+                            }
+                        } label: {
+                            HStack {
+                                if autoRedeemMonitor.isRedeeming {
+                                    ProgressView().controlSize(.small)
+                                }
+                                Label(
+                                    autoRedeemMonitor.isRedeeming ? "Redeeming Pending Tokens…" : "Redeem \(pendingUnsettledCount) Pending Token\(pendingUnsettledCount == 1 ? "" : "s") Now",
+                                    systemImage: "arrow.down.circle.fill"
+                                )
+                                .font(.system(.subheadline, design: appFont).weight(.semibold))
+                            }
+                        }
+                        .disabled(autoRedeemMonitor.isRedeeming)
+                    }
+
+                    if let summary = manualRedeemStatus ?? autoRedeemMonitor.lastAutoRedemptionSummary {
+                        Text(summary)
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Security & eCash Redemption")
+                } footer: {
+                    Text("Disabling On-Device Authentication allows frictionless offline sends and receipts; recovery seed reveals always remain protected.")
                 }
 
                 let posture = HybridPQVault.shared.securityPosture()

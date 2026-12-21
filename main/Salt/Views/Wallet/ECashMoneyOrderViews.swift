@@ -18,6 +18,7 @@ struct SlideToConfirmSlider: View {
     var appColor: AppColor = .monochrome
     let isDisabled: Bool
     let isProcessing: Bool
+    var resetToken: UUID = UUID()
     let onConfirm: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
@@ -132,10 +133,22 @@ struct SlideToConfirmSlider: View {
             }
         }
         .frame(height: trackHeight)
+        .onChange(of: resetToken) { _, _ in
+            didConfirm = false
+            dragOffset = 0
+        }
     }
 }
 
-// MARK: - Write eCash Check Sheet (Strictly Contact-Book Locked P2PK + NTAG215)
+// MARK: - Write eCash Check / Salt Cash Card Sheet (Self · Unlocked Bearer · Contact P2PK)
+
+private enum WriteCardRecipientTab: String, CaseIterable, Identifiable {
+    case selfDevice = "Self"
+    case unlockedBearer = "Salt Cash"
+    case trustedContact = "Contact"
+
+    var id: String { rawValue }
+}
 
 struct WriteECashCheckSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -147,9 +160,14 @@ struct WriteECashCheckSheet: View {
     @State private var cashuService = CashuWalletService.shared
     @State private var nfcController = NFCNDEFScannerController.shared
 
+    @State private var recipientTab: WriteCardRecipientTab = .selfDevice
     @State private var selectedContactID: UUID?
+    @State private var acknowledgedBearerRisk: Bool = false
     @State private var amountText: String = "512"
     @State private var memoText: String = ""
+    @State private var enableSecurityCode: Bool = false
+    @State private var securityCodeText: String = ""
+    @State private var revealSecurityCode: Bool = false
     @State private var enableRefundLocktime: Bool = true
     @State private var locktimeHours: Int = 72
     @State private var hardwareLockSelection: Int = 1 // 0=none, 1=reversible PWD, 2=permanent gift lock
@@ -158,12 +176,31 @@ struct WriteECashCheckSheet: View {
 
     @State private var preparedEnvelope: CashuMoneyOrderEnvelope?
     @State private var isWritingTag = false
+<<<<<<< Updated upstream
+=======
+    @State private var sliderResetToken = UUID()
+    @State private var isMintingTestSats = false
+    @State private var isCheckingMintCaps = false
+    @State private var interruptedEntries: [NFCWriteJournalEntry] = []
+>>>>>>> Stashed changes
     @State private var statusMessage: String?
     @State private var errorMessage: String?
     @State private var showAddContactSheet = false
+    @State private var showBluetoothTransferSheet = false
 
     private var selectedContact: TrustedContact? {
         contactsStore.contacts.first { $0.id == selectedContactID } ?? contactsStore.contacts.first
+    }
+
+    private var resolvedRecipientMode: CashuNFCRecipientMode? {
+        switch recipientTab {
+        case .selfDevice:
+            return .selfDevice
+        case .unlockedBearer:
+            return .unlockedBearer
+        case .trustedContact:
+            return selectedContact.map { .trustedContact($0) }
+        }
     }
 
     private var parsedSats: UInt64 {
@@ -174,10 +211,37 @@ struct WriteECashCheckSheet: View {
         NTAG215BudgetCalculator.minimumPowerOf2ProofCount(for: parsedSats)
     }
 
+    private var cleanSecurityCode: String? {
+        guard enableSecurityCode else { return nil }
+        let trimmed = securityCodeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private var isSecurityCodeValidOrUnused: Bool {
+        guard enableSecurityCode else { return true }
+        let trimmed = securityCodeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.count >= SaltExchangeSecurityCodeCodec.minimumCodeLength
+            && trimmed.count <= SaltExchangeSecurityCodeCodec.maximumCodeLength
+    }
+
     private var estimatedInlineBytes: Int {
         guard parsedSats > 0 else { return 0 }
-        // Conservative live estimate before swap: ~50B URL + ~195B/P2PK proof raw CBOR + headers
-        return 52 + (max(1, powerOf2ProofCount) * 205)
+        // Bearer proofs (~145B CBOR each) are smaller than P2PK proofs (~205B CBOR each).
+        let perProofBytes = recipientTab == .unlockedBearer ? 145 : 205
+        let encOverhead = enableSecurityCode ? (SaltExchangeSecurityCodeCodec.envelopeOverheadBytes + 8) : 0
+        return 52 + (max(1, powerOf2ProofCount) * perProofBytes) + encOverhead
+    }
+
+    private var canConfirmWrite: Bool {
+        guard parsedSats > 0, !isWritingTag, isSecurityCodeValidOrUnused else { return false }
+        switch recipientTab {
+        case .selfDevice:
+            return true
+        case .unlockedBearer:
+            return acknowledgedBearerRisk
+        case .trustedContact:
+            return selectedContact != nil
+        }
     }
 
     var body: some View {
@@ -186,9 +250,21 @@ struct WriteECashCheckSheet: View {
 
         NavigationStack {
             Form {
+<<<<<<< Updated upstream
                 recipientSection(appFont: appFont)
+=======
+                if !interruptedEntries.isEmpty {
+                    interruptedNFCWriteRecoverySection(appFont: appFont)
+                }
+                // Step 1: Enter amount & inspect NTAG215 504B capacity first
+>>>>>>> Stashed changes
                 amountAndNTAG215BudgetSection(appFont: appFont, accent: accent)
+                // Step 2: Choose Self / Unlocked Bearer ("Salt Cash") / Trusted Contact
+                recipientSection(appFont: appFont)
+                // Step 3: Optional Salt Exchange Security Code + Lock & Hardware options
                 p2pkRefundAndCardLockSection(appFont: appFont)
+                // Step 4: Mint environment & $0 test sat faucet
+                mintEnvironmentAndExposureSection(appFont: appFont, accent: accent)
 
                 if let statusMessage {
                     Section {
@@ -209,29 +285,43 @@ struct WriteECashCheckSheet: View {
                 Section {
                     SlideToConfirmSlider(
                         title: nfcController.isReadingAvailable
-                            ? "Slide to Write NTAG215 Check"
-                            : "Slide to Prepare eCash Check",
-                        confirmedTitle: isWritingTag ? "Hold NTAG215 Card Near Top…" : "Check Prepared",
+                            ? "Slide to Authenticate & Write Card"
+                            : "Slide to Authenticate & Prepare",
+                        confirmedTitle: isWritingTag ? "Hold NTAG215 Card Near Top…" : "Card Prepared",
                         tint: accent,
                         appColor: appearance.currentAppColor,
-                        isDisabled: selectedContact == nil || parsedSats == 0 || isWritingTag,
-                        isProcessing: false
+                        isDisabled: !canConfirmWrite,
+                        isProcessing: false,
+                        resetToken: sliderResetToken
                     ) {
                         executePrepareAndWriteCheck()
                     }
                     .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
                     .listRowBackground(Color.clear)
+
+                    Button {
+                        showBluetoothTransferSheet = true
+                    } label: {
+                        Label("Send Over Nearby Bluetooth Instead", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.system(.subheadline, design: appFont).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+                    .listRowBackground(Color.clear)
                 } footer: {
                     if let preparedEnvelope {
                         Text(
                             preparedEnvelope.strategy.fitsDirectlyOnNTAG215
-                            ? "Prepared inline 2-record NDEF payload (\(preparedEnvelope.record2Data.count)B raw CBOR). Record 1 opens Salt automatically when tapped."
-                            : "Payload exceeded 492B raw CBOR limit. Sealed to encrypted check relay (\(preparedEnvelope.checkId.uuidString.prefix(8))) with compact NTAG215 pointer."
+                            ? "Prepared inline 2-record NDEF payload (\(preparedEnvelope.record2Data.count)B\(preparedEnvelope.isSecurityCodeProtected ? " SENC-encrypted CBOR" : " raw CBOR")). Record 1 opens Salt automatically when tapped."
+                            : "Payload exceeded 492B limit. Sealed to encrypted check relay (\(preparedEnvelope.checkId.uuidString.prefix(8))) with compact NTAG215 pointer."
                         )
+                    } else {
+                        Text("Requires on-device Face ID / Touch ID / Passcode (when enabled in Settings) before tokens leave your wallet.")
                     }
                 }
             }
-            .navigationTitle("Write eCash Check")
+            .navigationTitle("Write eCash Card")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -240,6 +330,14 @@ struct WriteECashCheckSheet: View {
             }
             .task {
                 await contactsStore.loadIfNeeded()
+<<<<<<< Updated upstream
+=======
+                await cashuService.loadVaultState()
+                if cashuService.ownReceivingPubkeyHex == nil {
+                    _ = try? await cashuService.ensureSovereignReceivingKeyIfPossible()
+                }
+                interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+>>>>>>> Stashed changes
                 if selectedContactID == nil {
                     selectedContactID = contactsStore.contacts.first?.id
                 }
@@ -248,39 +346,87 @@ struct WriteECashCheckSheet: View {
                 AddTrustedContactSheet()
                     .environmentObject(appearance)
             }
+            .sheet(isPresented: $showBluetoothTransferSheet) {
+                BluetoothTransferSheet(initialTab: .send, prefilledAsset: .ecash)
+                    .environmentObject(appearance)
+            }
         }
     }
 
     @ViewBuilder
     private func recipientSection(appFont: Font.Design) -> some View {
         Section {
-            if contactsStore.contacts.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("No Trusted Contacts Found")
+            Picker("Card Mode", selection: $recipientTab) {
+                ForEach(WriteCardRecipientTab.allCases) { tab in
+                    Text(tab.rawValue).tag(tab)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            switch recipientTab {
+            case .selfDevice:
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Payable Only to This Device (Self)", systemImage: "person.crop.circle.badge.checkmark")
                         .font(.system(.subheadline, design: appFont).weight(.semibold))
-                    Text("Checks can only be locked to a verified key in your Contact Book so lost NTAG215 cards cannot be spent by third parties.")
+                    Text("Locks tokens via NUT-10/11 P2PK to your own Salt receiving key so you can test physical NFC redemptions locally on one iPhone or carry a personal physical backup card.")
                         .font(.system(.caption, design: appFont))
                         .foregroundStyle(.secondary)
-                    Button {
-                        showAddContactSheet = true
-                    } label: {
-                        Label("Add Contact Now", systemImage: "person.badge.plus")
-                            .font(.system(.footnote, design: appFont).weight(.semibold))
+                    if let ownKey = cashuService.ownReceivingPubkeyHex {
+                        Text("My P2PK Key: \(String(ownKey.prefix(16)))… (\(ContactKeyParser.sha256VerificationCode(for: ownKey)))")
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
                 }
                 .padding(.vertical, 4)
-            } else {
-                Picker("Payable Only To", selection: $selectedContactID) {
-                    ForEach(contactsStore.contacts) { contact in
-                        Text("\(contact.displayName) (\(ContactKeyParser.sha256VerificationCode(for: contact.pubkeyHex)))")
-                            .tag(Optional(contact.id))
-                    }
-                }
-                .font(.system(.body, design: appFont))
 
-                if let contact = selectedContact {
-                    VStack(alignment: .leading, spacing: 4) {
+            case .unlockedBearer:
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Salt Cash — Unlocked Physical Bearer Card", systemImage: "banknote.fill")
+                        .font(.system(.subheadline, design: appFont).weight(.semibold))
+                        .foregroundStyle(SaltAccessiblePalette.warningText(scheme: colorScheme, contrast: colorSchemeContrast))
+
+                    Text("Just like paper cash, unlocked bearer tokens carry no recipient key lock. Anyone who scans this card can redeem its sats before you—unless you set a Salt Exchange Security Code below.")
+                        .font(.system(.caption, design: appFont))
+                        .foregroundStyle(.secondary)
+
+                    if !enableSecurityCode {
+                        Label("Tip: Enable a Salt Exchange Security Code below to encrypt this bearer card against loss or theft.", systemImage: "lock.shield")
+                            .font(.system(.caption2, design: appFont).weight(.medium))
+                            .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
+                    }
+
+                    Toggle("I understand unlocked bearer cash risk", isOn: $acknowledgedBearerRisk)
+                        .font(.system(.caption, design: appFont).weight(.semibold))
+                }
+                .padding(.vertical, 4)
+
+            case .trustedContact:
+                if contactsStore.contacts.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("No Trusted Contacts Found")
+                            .font(.system(.subheadline, design: appFont).weight(.semibold))
+                        Text("Add a recipient's P2PK public key to your Contact Book so lost NTAG215 checks cannot be spent by third parties.")
+                            .font(.system(.caption, design: appFont))
+                            .foregroundStyle(.secondary)
+                        Button {
+                            showAddContactSheet = true
+                        } label: {
+                            Label("Add Contact Now", systemImage: "person.badge.plus")
+                                .font(.system(.footnote, design: appFont).weight(.semibold))
+                        }
+                        .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 38))
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    Picker("Payable Only To", selection: $selectedContactID) {
+                        ForEach(contactsStore.contacts) { contact in
+                            Text("\(contact.displayName) (\(ContactKeyParser.sha256VerificationCode(for: contact.pubkeyHex)))")
+                                .tag(Optional(contact.id))
+                        }
+                    }
+                    .font(.system(.body, design: appFont))
+
+                    if let contact = selectedContact {
                         Text("P2PK Lock: \(contact.shortPubkeyFingerprint)")
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.secondary)
@@ -288,7 +434,7 @@ struct WriteECashCheckSheet: View {
                 }
             }
         } header: {
-            Text("Trusted Contact Book (Required)")
+            Text("Card Recipient & Lock Mode")
         }
     }
 
@@ -359,17 +505,77 @@ struct WriteECashCheckSheet: View {
     @ViewBuilder
     private func p2pkRefundAndCardLockSection(appFont: Font.Design) -> some View {
         Section {
-            Toggle("Sender Refund Locktime", isOn: $enableRefundLocktime)
-                .font(.system(.body, design: appFont))
-
-            if enableRefundLocktime {
-                Picker("Refundable After", selection: $locktimeHours) {
-                    Text("24 Hours").tag(24)
-                    Text("72 Hours").tag(72)
-                    Text("7 Days").tag(168)
-                    Text("30 Days").tag(720)
+            Toggle(isOn: $enableSecurityCode) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Salt Exchange Security Code", systemImage: "key.viewfinder")
+                        .font(.system(.body, design: appFont))
+                    Text("Encrypts the eCash payload on the card (Argon2id + ChaCha20) so recipients must enter your code before unlocking.")
+                        .font(.system(.caption2, design: appFont))
+                        .foregroundStyle(.secondary)
                 }
-                .font(.system(.body, design: appFont))
+            }
+
+            if enableSecurityCode {
+                HStack(spacing: 8) {
+                    if revealSecurityCode {
+                        TextField("Min 4 chars (e.g. 6-digit PIN or phrase)", text: $securityCodeText)
+                            .font(.system(.body, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                    } else {
+                        SecureField("Min 4 chars (e.g. 6-digit PIN or phrase)", text: $securityCodeText)
+                            .font(.system(.body, design: .monospaced))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled(true)
+                    }
+
+                    Button {
+                        revealSecurityCode.toggle()
+                    } label: {
+                        Image(systemName: revealSecurityCode ? "eye.slash" : "eye")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(revealSecurityCode ? "Hide security code" : "Show security code")
+                }
+
+                HStack {
+                    Button {
+                        securityCodeText = SaltExchangeSecurityCodeCodec.generateNumericCode(digits: 6)
+                        revealSecurityCode = true
+                    } label: {
+                        Label("Generate 6-Digit Code", systemImage: "dice")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 10, verticalPadding: 6, minHeight: 32, useAccentText: true))
+
+                    Spacer()
+
+                    if !isSecurityCodeValidOrUnused {
+                        Text("Min 4 characters")
+                            .font(.system(.caption2, design: appFont))
+                            .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
+                    } else {
+                        Text("+41B encrypted")
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+
+            if recipientTab != .unlockedBearer {
+                Toggle("Sender Refund Locktime", isOn: $enableRefundLocktime)
+                    .font(.system(.body, design: appFont))
+
+                if enableRefundLocktime {
+                    Picker("Refundable After", selection: $locktimeHours) {
+                        Text("24 Hours").tag(24)
+                        Text("72 Hours").tag(72)
+                        Text("7 Days").tag(168)
+                        Text("30 Days").tag(720)
+                    }
+                    .font(.system(.body, design: appFont))
+                }
             }
 
             Picker("Physical Card Write Lock", selection: $hardwareLockSelection) {
@@ -380,7 +586,7 @@ struct WriteECashCheckSheet: View {
             .font(.system(.body, design: appFont))
 
             if hardwareLockSelection == 1 {
-                TextField("4-Character Write Password", text: $tagPassword)
+                TextField("4-Character Chip Write Password", text: $tagPassword)
                     .font(.system(.body, design: .monospaced))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled(true)
@@ -395,32 +601,70 @@ struct WriteECashCheckSheet: View {
                     .font(.system(.caption, design: appFont))
             }
         } header: {
-            Text("Lock & Hardware Protection")
+            Text("Security Code & Hardware Protection")
+        } footer: {
+            Text("The Salt Exchange Security Code encrypts the money itself; the NTAG chip password prevents someone from overwriting the card.")
         }
     }
 
     private func executePrepareAndWriteCheck() {
-        guard let contact = selectedContact, parsedSats > 0 else { return }
+        guard let recipientMode = resolvedRecipientMode, parsedSats > 0 else { return }
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
         errorMessage = nil
         statusMessage = nil
 
         Task {
             do {
-                let envelope = try await cashuService.prepareLockedECashCheck(
-                    contact: contact,
+                let envelope = try await cashuService.prepareECashInstrument(
+                    recipientMode: recipientMode,
                     amountSats: parsedSats,
                     memo: memoText,
-                    locktimeHours: enableRefundLocktime ? locktimeHours : nil,
-                    allowTestnetHardwareDemo: allowTestnetDemo
+                    locktimeHours: (recipientTab != .unlockedBearer && enableRefundLocktime) ? locktimeHours : nil,
+                    securityCode: cleanSecurityCode,
+                    allowTestnetHardwareDemo: allowTestnetDemo,
+                    authAction: .nfcCardWrite,
+                    requireDeviceAuth: true
                 )
                 preparedEnvelope = envelope
 
                 guard nfcController.isReadingAvailable else {
-                    statusMessage = "Prepared eCash Check for \(contact.displayName). Physical NFC writing requires an iPhone."
+                    statusMessage = "Prepared eCash card (\(recipientMode.displayLabel)). Physical NFC writing requires an iPhone."
                     return
                 }
 
                 isWritingTag = true
+<<<<<<< Updated upstream
+=======
+                let mintForJournal: String
+                let pubkeyForJournal: String
+                switch recipientMode {
+                case .selfDevice:
+                    mintForJournal = cashuService.activeMintURL
+                    pubkeyForJournal = cashuService.ownReceivingPubkeyHex ?? "self"
+                case .unlockedBearer:
+                    mintForJournal = cashuService.activeMintURL
+                    pubkeyForJournal = "bearer"
+                case .trustedContact(let c):
+                    mintForJournal = c.preferredMintURL ?? cashuService.activeMintURL
+                    pubkeyForJournal = c.pubkeyHex
+                }
+
+                let journalEntry = await NFCTransactionJournal.shared.recordPreparedWrite(
+                    checkId: envelope.checkId,
+                    environment: cashuService.activeEnvironment,
+                    mintURL: mintForJournal,
+                    amountSats: parsedSats,
+                    recipientLabel: recipientMode.displayLabel,
+                    recipientPubkeyHex: pubkeyForJournal,
+                    cdkOperationId: envelope.cdkOperationId,
+                    encodedToken: envelope.encodedTokenString ?? "",
+                    rawCBORByteCount: envelope.record2Data.count
+                )
+                _ = await NFCTransactionJournal.shared.updateState(id: journalEntry.id, state: .writing)
+
+>>>>>>> Stashed changes
                 let lockMode: NTAG215HardwareLockMode
                 switch hardwareLockSelection {
                 case 1: lockMode = .reversiblePassword(passphrase: tagPassword)
@@ -438,10 +682,35 @@ struct WriteECashCheckSheet: View {
                     onError: { err in
                         isWritingTag = false
                         errorMessage = err
+<<<<<<< Updated upstream
+=======
+                        sliderResetToken = UUID()
+                        Task {
+                            _ = await NFCTransactionJournal.shared.updateState(
+                                id: journalEntry.id,
+                                state: .interruptedNeedsRecovery,
+                                error: err
+                            )
+                            interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+                        }
+                    },
+                    onCancel: {
+                        isWritingTag = false
+                        sliderResetToken = UUID()
+                        Task {
+                            _ = await NFCTransactionJournal.shared.updateState(
+                                id: journalEntry.id,
+                                state: .interruptedNeedsRecovery,
+                                error: "NFC tap cancelled before writing card."
+                            )
+                            interruptedEntries = await NFCTransactionJournal.shared.entriesNeedingRecovery()
+                        }
+>>>>>>> Stashed changes
                     }
                 )
             } catch {
                 errorMessage = error.localizedDescription
+                sliderResetToken = UUID()
             }
         }
     }
@@ -456,19 +725,27 @@ struct ReceiveECashMoneyOrderSheet: View {
     @EnvironmentObject private var appearance: Appearance
 
     let initialUniversalLinkURL: URL?
+    let initialEncryptedEnvelope: Data?
 
     @State private var cashuService = CashuWalletService.shared
     @State private var contactsStore = ContactBookStore.shared
     @State private var nfcController = NFCNDEFScannerController.shared
+    @State private var securityPrefs = SaltSecurityPreferences.shared
+    @State private var autoRedeemMonitor = CashuAutoRedemptionMonitor.shared
 
     @State private var decodedPayload: CashuMoneyOrderDecodedPayload?
+    @State private var securityCodeEntry: String = ""
+    @State private var isUnlockingCode = false
     @State private var isReadingCard = false
     @State private var isSettling = false
+    @State private var claimSliderResetToken = UUID()
+    @State private var importedOfflineReceiptID: UUID?
     @State private var statusMessage: String?
     @State private var errorMessage: String?
 
-    init(initialUniversalLinkURL: URL? = nil) {
+    init(initialUniversalLinkURL: URL? = nil, initialEncryptedEnvelope: Data? = nil) {
         self.initialUniversalLinkURL = initialUniversalLinkURL
+        self.initialEncryptedEnvelope = initialEncryptedEnvelope
     }
 
     var body: some View {
@@ -553,6 +830,47 @@ struct ReceiveECashMoneyOrderSheet: View {
         accent: Color
     ) -> some View {
         switch payload {
+        case .encryptedWithSecurityCode(let envelopeData):
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Label("Security Code Protected", systemImage: "lock.square.stack.fill")
+                        .font(.system(.headline, design: appFont).weight(.bold))
+                        .foregroundStyle(SaltAccessiblePalette.accessibleAccentText(for: appearance.currentAppColor, scheme: colorScheme, contrast: colorSchemeContrast))
+                    Spacer()
+                    Text("\(envelopeData.count)B")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+
+                Text("The sender protected this Salt eCash card with a proprietary Salt Exchange Security Code. Enter the code below to decrypt and inspect the token before authenticating to claim it.")
+                    .font(.system(.caption, design: appFont))
+                    .foregroundStyle(.secondary)
+
+                SecureField("Enter Salt Exchange Security Code", text: $securityCodeEntry)
+                    .font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled(true)
+                    .padding(12)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+                Button {
+                    unlockProtectedCard(envelopeData)
+                } label: {
+                    HStack(spacing: 8) {
+                        if isUnlockingCode {
+                            ProgressView().controlSize(.small)
+                        }
+                        Label(isUnlockingCode ? "Decrypting…" : "Unlock Protected Card", systemImage: "lock.open.fill")
+                            .font(.system(.subheadline, design: appFont).weight(.semibold))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 46, fullWidth: true))
+                .disabled(isUnlockingCode || securityCodeEntry.trimmingCharacters(in: .whitespacesAndNewlines).count < SaltExchangeSecurityCodeCodec.minimumCodeLength)
+            }
+            .padding(18)
+            .saltAdaptiveMaterial(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+
         case .inlineV4Token(let token, let lock):
             let payableToMe = cashuService.isPayableToThisDevice(lock: lock)
             let isDemo = token.memo == "TESTNET HARDWARE DEMO"
@@ -563,7 +881,7 @@ struct ReceiveECashMoneyOrderSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Label(
-                        lock == nil ? "Bearer Money Order" : "P2PK Verified Check",
+                        lock == nil ? "Salt Cash (Bearer Card)" : "P2PK Verified Check",
                         systemImage: lock == nil ? "banknote.fill" : "lock.shield.fill"
                     )
                     .font(.system(.subheadline, design: appFont).weight(.semibold))
@@ -572,7 +890,7 @@ struct ReceiveECashMoneyOrderSheet: View {
                     Spacer()
 
                     Label(
-                        payableToMe ? "Payable to You" : "Locked to Another Key",
+                        lock == nil ? "Bearer Redeemable" : (payableToMe ? "Payable to You" : "Locked to Another Key"),
                         systemImage: payableToMe ? "checkmark.circle.fill" : "lock.slash.fill"
                     )
                     .font(.system(.caption2, design: appFont).weight(.bold))
@@ -616,15 +934,48 @@ struct ReceiveECashMoneyOrderSheet: View {
                 }
 
                 SlideToConfirmSlider(
+<<<<<<< Updated upstream
                     title: "Slide to Confirm Claim",
                     confirmedTitle: "Settled to Salt Vault",
+=======
+                    title: securityPrefs.autoRedeemECashWhenOnline
+                        ? "Slide to Authenticate & Transfer"
+                        : "Slide to Authenticate & Hold On-Device",
+                    confirmedTitle: "Transferred to Salt Wallet",
+>>>>>>> Stashed changes
                     tint: accent,
                     appColor: appearance.currentAppColor,
                     isDisabled: !payableToMe || isSettling || statusMessage != nil,
-                    isProcessing: isSettling
+                    isProcessing: isSettling,
+                    resetToken: claimSliderResetToken
                 ) {
-                    claimToken(token, lock: lock)
+                    transferAndOptionallyRedeem(token, lock: lock)
                 }
+<<<<<<< Updated upstream
+=======
+
+                if let pendingID = importedOfflineReceiptID,
+                   cashuService.pendingUnsettledReceiptIDs.contains(pendingID) {
+                    Button {
+                        settleImportedReceiptNow(id: pendingID)
+                    } label: {
+                        Label("Redeem to Settled Sats Now", systemImage: "arrow.triangle.2.circlepath.circle.fill")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 38, useAccentText: true))
+                    .disabled(isSettling)
+                } else if payableToMe && statusMessage == nil {
+                    Button {
+                        transferOfflineOnly(token, lock: lock)
+                    } label: {
+                        Label("Authenticate & Store Offline Only", systemImage: "checkmark.shield")
+                            .font(.system(.caption, design: appFont).weight(.semibold))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 38, useAccentText: true))
+                }
+>>>>>>> Stashed changes
             }
             .padding(18)
             .saltAdaptiveMaterial(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -677,6 +1028,10 @@ struct ReceiveECashMoneyOrderSheet: View {
     }
 
     private func handleInitialURLOrAutoArmNFC() async {
+        if let initialEncryptedEnvelope {
+            decodedPayload = .encryptedWithSecurityCode(envelopeData: initialEncryptedEnvelope)
+            return
+        }
         if let initialUniversalLinkURL,
            let checkId = CashuMoneyOrderCodec.parseUniversalLink(initialUniversalLinkURL) {
             decodedPayload = .encryptedOverflowCheck(checkId: checkId)
@@ -685,6 +1040,25 @@ struct ReceiveECashMoneyOrderSheet: View {
         // Automatically arm CoreNFC reader when opened from Universal Link without inline data
         if nfcController.isReadingAvailable {
             armCardReader()
+        }
+    }
+
+    private func unlockProtectedCard(_ envelopeData: Data) {
+        errorMessage = nil
+        isUnlockingCode = true
+        let code = securityCodeEntry
+        Task {
+            defer { isUnlockingCode = false }
+            do {
+                let unlocked = try CashuMoneyOrderCodec.unlockSecurityCodeEnvelope(envelopeData, code: code)
+                securityCodeEntry = ""
+                OrchardMotion.perform(.success, animation: OrchardMotion.snappy) {
+                    decodedPayload = unlocked
+                }
+            } catch {
+                OrchardMotion.HapticStyle.warning.fire()
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
@@ -707,19 +1081,77 @@ struct ReceiveECashMoneyOrderSheet: View {
         )
     }
 
-    private func claimToken(_ token: CashuTokenV4, lock: NUT11CheckMetadata?) {
+    private func transferAndOptionallyRedeem(_ token: CashuTokenV4, lock: NUT11CheckMetadata?) {
         isSettling = true
         errorMessage = nil
         Task {
             do {
-                let claimed = try await cashuService.claimMoneyOrderToken(token, lock: lock)
+                let outcome = try await cashuService.receiveAndOptionallyAutoRedeemToken(
+                    token,
+                    lock: lock,
+                    sourceDescription: "Physical NFC Card",
+                    requireDeviceAuth: true,
+                    preferences: securityPrefs,
+                    monitor: autoRedeemMonitor
+                )
                 isSettling = false
-                statusMessage = "Settled +\(claimed) sats into your Salt Cashu vault."
+                importedOfflineReceiptID = outcome.receipt.id
+                if outcome.settledSats > 0 {
+                    statusMessage = "Transferred & auto-redeemed +\(outcome.settledSats) sats into your Salt wallet."
+                } else if securityPrefs.autoRedeemECashWhenOnline {
+                    statusMessage = "Transferred \(outcome.receipt.amountSats) sats onto device (\(outcome.receipt.status.displayLabel)). Offline now — will auto-redeem when data returns."
+                } else {
+                    statusMessage = "Transferred \(outcome.receipt.amountSats) sats onto device (\(outcome.receipt.status.displayLabel)). Redeem anytime when online."
+                }
+            } catch {
+                isSettling = false
+                errorMessage = error.localizedDescription
+                claimSliderResetToken = UUID()
+            }
+        }
+    }
+
+    private func transferOfflineOnly(_ token: CashuTokenV4, lock: NUT11CheckMetadata?) {
+        isSettling = true
+        errorMessage = nil
+        Task {
+            do {
+                try await BiometricSpendAuthorizer.authorizeIfRequired(
+                    action: .receiveOrClaim,
+                    reason: "Authenticate to transfer \(token.totalAmount) sats onto this device."
+                )
+                let receipt = try await cashuService.importIncomingTokenOffline(
+                    token,
+                    lock: lock,
+                    sourceDescription: "Physical NFC Card"
+                )
+                isSettling = false
+                importedOfflineReceiptID = receipt.id
+                statusMessage = "\(receipt.status.displayLabel): \(receipt.amountSats) sats stored securely on-device."
             } catch {
                 isSettling = false
                 errorMessage = error.localizedDescription
             }
         }
+    }
+
+    private func settleImportedReceiptNow(id: UUID) {
+        isSettling = true
+        errorMessage = nil
+        Task {
+            do {
+                let settled = try await cashuService.settlePendingReceipt(id: id)
+                isSettling = false
+                statusMessage = "Redeemed +\(settled) sats into your settled Salt Cashu balance."
+            } catch {
+                isSettling = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func claimToken(_ token: CashuTokenV4, lock: NUT11CheckMetadata?) {
+        transferAndOptionallyRedeem(token, lock: lock)
     }
 
     private func resolveOverflowCheck(checkId: UUID) async {
@@ -730,6 +1162,10 @@ struct ReceiveECashMoneyOrderSheet: View {
                 return
             }
             let plaintext = try await HybridPQVault.shared.importXWingEncryptedPayload(cipherData)
+            if SaltExchangeSecurityCodeCodec.isEncryptedEnvelope(plaintext) {
+                decodedPayload = .encryptedWithSecurityCode(envelopeData: plaintext)
+                return
+            }
             if let tokenStr = String(data: plaintext, encoding: .utf8),
                let token = try? CashuTokenV4Codec.decodeTokenString(tokenStr) {
                 let lock = token.allProofs.compactMap { CashuNUT11Helper.parseP2PKSecret($0.secret) }.first

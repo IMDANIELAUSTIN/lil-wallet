@@ -24,6 +24,12 @@ struct ReceiveDetentSheet: View {
     @State private var btcService = BitcoinWalletService.shared
     @State private var cashuService = CashuWalletService.shared
     @State private var showMoneyOrderSheet = false
+<<<<<<< Updated upstream
+=======
+    @State private var showBluetoothTransferSheet = false
+    @State private var showSeedForgeSheet = false
+    @State private var showBitcoinVaultSheet = false
+>>>>>>> Stashed changes
     @State private var btcError: String?
 
     var body: some View {
@@ -69,6 +75,21 @@ struct ReceiveDetentSheet: View {
                 ReceiveECashMoneyOrderSheet()
                     .environmentObject(appearance)
             }
+<<<<<<< Updated upstream
+=======
+            .sheet(isPresented: $showBluetoothTransferSheet) {
+                BluetoothTransferSheet(initialTab: .receive, prefilledAsset: selectedAsset)
+                    .environmentObject(appearance)
+            }
+            .sheet(isPresented: $showSeedForgeSheet) {
+                DiceEntropySeedForgeSheet()
+                    .environmentObject(appearance)
+            }
+            .sheet(isPresented: $showBitcoinVaultSheet) {
+                BitcoinVaultDetailSheet()
+                    .environmentObject(appearance)
+            }
+>>>>>>> Stashed changes
             .onAppear {
                 selectedAsset = WalletAssetRail(rawValue: selectedAssetRaw) ?? .ethereum
             }
@@ -119,6 +140,40 @@ struct ReceiveDetentSheet: View {
                         .accessibilityLabel("Rotate Fresh Address")
                     }
                     .padding(.horizontal, 24)
+<<<<<<< Updated upstream
+=======
+
+                    HStack(spacing: 12) {
+                        Button {
+                            Task { await btcService.syncEsplora() }
+                        } label: {
+                            if btcService.isSyncing {
+                                ProgressView()
+                            } else {
+                                Label("Sync Esplora", systemImage: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+
+                        Button {
+                            showBitcoinVaultSheet = true
+                        } label: {
+                            Label("Vault & Send", systemImage: "shield.lefthalf.filled")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                    }
+
+                    Button {
+                        showBluetoothTransferSheet = true
+                    } label: {
+                        Label("Receive via Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
+                    .padding(.horizontal, 24)
+>>>>>>> Stashed changes
                 } else {
                     ContentUnavailableView(
                         "Provision Bitcoin Vault",
@@ -187,6 +242,15 @@ struct ReceiveDetentSheet: View {
                 }
                 .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, minHeight: 46, fullWidth: true))
                 .padding(.horizontal, 24)
+
+                Button {
+                    showBluetoothTransferSheet = true
+                } label: {
+                    Label("Receive via Nearby Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 44, fullWidth: true))
+                .padding(.horizontal, 24)
             }
             .padding(.vertical, 16)
         }
@@ -218,7 +282,8 @@ struct ReceiveDetentSheet: View {
             EthereumQRCodePanel(
                 address: activeAddress,
                 copied: copiedAddress,
-                onCopy: { copyAddress(activeAddress) }
+                onCopy: { copyAddress(activeAddress) },
+                onBluetoothReceive: { showBluetoothTransferSheet = true }
             )
         }
     }
@@ -242,6 +307,7 @@ private struct EthereumQRCodePanel: View {
     let address: String
     let copied: Bool
     let onCopy: () -> Void
+    let onBluetoothReceive: () -> Void
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -293,6 +359,13 @@ private struct EthereumQRCodePanel: View {
                     .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 11, verticalPadding: 11, minHeight: 46))
                     .accessibilityLabel("Share Address")
                 }
+                .padding(.horizontal, 24)
+
+                Button(action: onBluetoothReceive) {
+                    Label("Receive via Nearby Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
                 .padding(.horizontal, 24)
             }
             .padding(.vertical, 16)

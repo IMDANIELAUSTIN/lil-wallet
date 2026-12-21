@@ -32,7 +32,9 @@ struct PayDetentSheet: View {
     @State private var nfcController = NFCNDEFScannerController()
     @State private var showMoneyOrderSheet = false
     @State private var showWriteCheckSheet = false
+    @State private var showBluetoothTransferSheet = false
     @State private var activeMoneyOrderURL: URL?
+    @State private var activeEncryptedEnvelope: Data?
     @State private var scannedPayCardPayload: MultiAddressPayCardPayload?
     @State private var cashuClaimStatus: String?
 
@@ -63,7 +65,19 @@ struct PayDetentSheet: View {
                         copiedValue: copiedValue,
                         watchedConfirmation: watchedConfirmation,
                         cashuClaimStatus: cashuClaimStatus,
-                        onOpenExternal: { url in openURL(url) },
+                        onOpenExternal: { url in
+                            Task {
+                                do {
+                                    try await BiometricSpendAuthorizer.authorizeIfRequired(
+                                        action: .payment,
+                                        reason: "Authenticate to open this external payment request."
+                                    )
+                                    openURL(url)
+                                } catch {
+                                    cashuClaimStatus = error.localizedDescription
+                                }
+                            }
+                        },
                         onClaimCashu: { payload in handleClaimDecodedCashu(payload) },
                         onCopy: { copyDecodedValue(decodedPayload.primaryDisplayValue) },
                         onWatchAddress: { address in watchEthereumAddress(address) },
@@ -112,6 +126,10 @@ struct PayDetentSheet: View {
                                     }
                                 )
                             },
+                            onTapBluetooth: {
+                                OrchardMotion.HapticStyle.light.fire()
+                                showBluetoothTransferSheet = true
+                            },
                             onTapPaste: {
                                 if let pasted = UIPasteboard.general.string {
                                     handleScannedString(pasted)
@@ -159,11 +177,18 @@ struct PayDetentSheet: View {
                 }
             }
             .sheet(isPresented: $showMoneyOrderSheet) {
-                ReceiveECashMoneyOrderSheet(initialUniversalLinkURL: activeMoneyOrderURL)
-                    .environmentObject(appearance)
+                ReceiveECashMoneyOrderSheet(
+                    initialUniversalLinkURL: activeMoneyOrderURL,
+                    initialEncryptedEnvelope: activeEncryptedEnvelope
+                )
+                .environmentObject(appearance)
             }
             .sheet(isPresented: $showWriteCheckSheet) {
                 WriteECashCheckSheet()
+                    .environmentObject(appearance)
+            }
+            .sheet(isPresented: $showBluetoothTransferSheet) {
+                BluetoothTransferSheet(initialTab: .send, prefilledAsset: selectedAsset)
                     .environmentObject(appearance)
             }
             .sheet(item: $scannedPayCardPayload) { cardPayload in
@@ -222,7 +247,12 @@ struct PayDetentSheet: View {
 
     private func handleClaimDecodedCashu(_ payload: DecodedPaymentPayload) {
         switch payload.kind {
+        case .cashuEncryptedEnvelope(let envelopeData):
+            activeMoneyOrderURL = nil
+            activeEncryptedEnvelope = envelopeData
+            showMoneyOrderSheet = true
         case .cashuMoneyOrderURL(let urlString, _):
+            activeEncryptedEnvelope = nil
             activeMoneyOrderURL = URL(string: urlString)
             showMoneyOrderSheet = true
         case .cashuToken(let tokenStr):
@@ -230,8 +260,17 @@ struct PayDetentSheet: View {
                 do {
                     let token = try CashuTokenV4Codec.decodeTokenString(tokenStr)
                     let lock = token.allProofs.compactMap { CashuNUT11Helper.parseP2PKSecret($0.secret) }.first
-                    let sats = try await CashuWalletService.shared.claimMoneyOrderToken(token, lock: lock)
-                    cashuClaimStatus = "Claimed +\(sats) sats into Salt Cashu vault."
+                    let outcome = try await CashuWalletService.shared.receiveAndOptionallyAutoRedeemToken(
+                        token,
+                        lock: lock,
+                        sourceDescription: "QR / Paste Claim",
+                        requireDeviceAuth: true
+                    )
+                    if outcome.settledSats > 0 {
+                        cashuClaimStatus = "Transferred & auto-redeemed +\(outcome.settledSats) sats into Salt Cashu vault."
+                    } else {
+                        cashuClaimStatus = "Transferred \(outcome.receipt.amountSats) sats onto device (\(outcome.receipt.status.displayLabel))."
+                    }
                     OrchardMotion.HapticStyle.success.fire()
                 } catch {
                     cashuClaimStatus = error.localizedDescription
@@ -360,23 +399,30 @@ private struct PaySecondaryInputRow: View {
     let showsNFC: Bool
     let appColor: AppColor
     let onTapNFC: () -> Void
+    let onTapBluetooth: () -> Void
     let onTapPaste: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             if showsNFC {
                 Button(action: onTapNFC) {
-                    Label("Scan NFC Tag", systemImage: "wave.3.right")
+                    Label("NFC", systemImage: "wave.3.right")
                         .font(.caption.weight(.semibold))
                 }
-                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 36))
+                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 36))
             }
+
+            Button(action: onTapBluetooth) {
+                Label("Bluetooth", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 36))
 
             Button(action: onTapPaste) {
                 Label("Paste", systemImage: "doc.on.clipboard")
                     .font(.caption.weight(.semibold))
             }
-            .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 14, verticalPadding: 8, minHeight: 36))
+            .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 12, verticalPadding: 8, minHeight: 36))
         }
     }
 }
@@ -434,10 +480,22 @@ private struct ScannedPayloadResultCard: View {
                         onClaimCashu(payload)
                     } label: {
                         Label(
-                            payload.kind == .cashuPaymentRequest(request: payload.primaryDisplayValue)
-                                ? "Fulfill via eCash Check"
-                                : "Claim into Salt Vault",
-                            systemImage: "banknote.fill"
+                            {
+                                switch payload.kind {
+                                case .cashuPaymentRequest:
+                                    return "Fulfill via eCash Card"
+                                case .cashuEncryptedEnvelope:
+                                    return "Unlock with Security Code"
+                                default:
+                                    return "Authenticate & Claim"
+                                }
+                            }(),
+                            systemImage: {
+                                if case .cashuEncryptedEnvelope = payload.kind {
+                                    return "lock.open.fill"
+                                }
+                                return "banknote.fill"
+                            }()
                         )
                         .frame(maxWidth: .infinity)
                     }

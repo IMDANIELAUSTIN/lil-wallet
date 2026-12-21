@@ -256,7 +256,8 @@ struct TapToPayCardSheet: View {
 
         Task {
             do {
-                try await BiometricSpendAuthorizer.authorizeSpend(
+                try await BiometricSpendAuthorizer.authorizeIfRequired(
+                    action: .payment,
                     reason: "Authorize sending \(cleanAmount) \(amountUnitLabel) on \(selectedNetwork.displayName) to \(recipientName)."
                 )
 
@@ -349,7 +350,8 @@ struct TapToPayCardSheet: View {
                         amountSats: sats,
                         memo: "Salt Pay Card",
                         locktimeHours: 72,
-                        allowTestnetHardwareDemo: SaltBackendConfig.networkEnvironment == .testnet
+                        allowTestnetHardwareDemo: SaltBackendConfig.networkEnvironment == .testnet,
+                        requireDeviceAuth: false
                     )
                     confirmedReceipt = CardPaymentReceipt(
                         idempotencyKey: envelope.checkId,

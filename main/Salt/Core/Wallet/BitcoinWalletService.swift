@@ -210,8 +210,104 @@ final class BitcoinWalletService {
             let sealed = try await HybridPQVault.shared.sealCodable(material, context: Self.vaultContext)
             try sealed.write(to: url, options: [.atomic, .completeFileProtection])
         }
+<<<<<<< Updated upstream
         hasSovereignWallet = true
         statusMessage = BitcoinWalletError.sdkNotLinked.localizedDescription
+=======
+        var sealed = try await HybridPQVault.shared.unsealCodable(
+            SealedBitcoinDescriptorMaterial.self,
+            from: encrypted,
+            context: Self.vaultContext
+        )
+        sealed.backupVerified = true
+        let resealed = try await HybridPQVault.shared.sealCodable(sealed, context: Self.vaultContext)
+        try resealed.write(to: url, options: [.atomic, .completeFileProtection])
+        isBackupVerified = true
+    }
+
+    /// Face ID / Passcode gated access to the sealed recovery phrase and derivation layout.
+    func revealRecoveryMaterial() async throws -> (
+        mnemonic: String,
+        wordCount: Int,
+        scriptStandard: BitcoinScriptStandard,
+        layout: SaltMultiChainDerivationLayout,
+        entropyReceipt: EntropyForgeReceipt?
+    ) {
+        try await BiometricSpendAuthorizer.authorizeIfRequired(
+            action: .recoveryReveal,
+            reason: "Authenticate to access your sovereign recovery phrase and backup tools."
+        )
+        let url = storageURL(for: selectedNetwork)
+        guard let encrypted = try? Data(contentsOf: url) else {
+            throw BitcoinWalletError.walletNotInitialized
+        }
+        let sealed = try await HybridPQVault.shared.unsealCodable(
+            SealedBitcoinDescriptorMaterial.self,
+            from: encrypted,
+            context: Self.vaultContext
+        )
+        guard let phrase = sealed.mnemonicWords, !phrase.isEmpty else {
+            throw BitcoinWalletError.walletNotInitialized
+        }
+        let standard = sealed.scriptStandard ?? .bip84NativeSegWit
+        let layout = sealed.derivationLayout ?? SaltMultiChainDerivationLayout.layout(
+            isolationMode: sealed.isolationMode ?? .unifiedMultiChain,
+            bitcoinAccountPath: standard.derivationPath(for: selectedNetwork)
+        )
+        return (
+            phrase,
+            sealed.wordCount ?? phrase.split(separator: " ").count,
+            standard,
+            layout,
+            sealed.entropyReceipt
+        )
+    }
+
+    func buildRecoveryBackupPayload() async throws -> SaltRecoveryBackupPayload {
+        let revealed = try await revealRecoveryMaterial()
+        let cashuMeta = (revealed.layout.isolationMode == .unifiedMultiChain)
+            ? CashuWalletService.shared.exportNUT13RecoveryMetadata()
+            : nil
+
+        return SaltRecoveryBackupPayload(
+            mnemonicPhrase: revealed.mnemonic,
+            wordCount: revealed.wordCount,
+            scriptStandardRaw: revealed.scriptStandard.rawValue,
+            networkRaw: selectedNetwork.rawValue,
+            hasOptionalBIP39Passphrase: hasOptionalPassphrase,
+            derivationLayout: revealed.layout,
+            cashuRecovery: cashuMeta,
+            entropyReceipt: revealed.entropyReceipt
+        )
+    }
+
+    /// Pure deterministic derivation helper (used by UI previews and unit tests without touching persistent state).
+    nonisolated static func derivePreviewAddresses(
+        entropy: Data,
+        passphrase: String = "",
+        scriptStandard: BitcoinScriptStandard = .bip84NativeSegWit,
+        network: BitcoinNetworkRail = .signet
+    ) throws -> (mnemonic: String, firstReceiveAddress: String, externalDescriptorPublic: String) {
+        #if canImport(BitcoinDevKit)
+        let (bdkNet, netKind) = bdkNetwork(for: network)
+        let mnemonic = try Mnemonic.fromEntropy(entropy: entropy)
+        let secretKey = DescriptorSecretKey(
+            networkKind: netKind,
+            mnemonic: mnemonic,
+            password: passphrase.isEmpty ? nil : passphrase
+        )
+        let ext: Descriptor
+        switch scriptStandard {
+        case .bip84NativeSegWit:
+            ext = Descriptor.newBip84(secretKey: secretKey, keychainKind: .external, networkKind: netKind)
+        case .bip86Taproot:
+            ext = Descriptor.newBip86(secretKey: secretKey, keychainKind: .external, networkKind: netKind)
+        }
+        let address = try ext.deriveAddress(index: 0, network: bdkNet)
+        return (mnemonic.description, address.description, ext.description)
+        #else
+        throw BitcoinWalletError.sdkNotLinked
+>>>>>>> Stashed changes
         #endif
     }
 

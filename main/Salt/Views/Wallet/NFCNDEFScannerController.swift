@@ -73,7 +73,7 @@ final class NFCNDEFScannerController: NSObject {
 
     #if canImport(CoreNFC) && os(iOS)
     private var activeReadCoordinator: NDEFReadCoordinator?
-    private var activeWriteCoordinator: NDEFWriteCoordinator?
+    private var activeWriteCoordinator: UnifiedNTAG21xWriteCoordinator?
     private var activeTagCommandCoordinator: NTAG215LockCoordinator?
     #endif
 
@@ -112,6 +112,8 @@ final class NFCNDEFScannerController: NSObject {
             onDecoded: { content in
                 if case .inlineV4Token(let token, _) = content.moneyOrderPayload {
                     onPayload(CashuTokenV4Codec.encodeTokenString(token))
+                } else if case .encryptedWithSecurityCode(let envelope) = content.moneyOrderPayload {
+                    onPayload(SaltExchangeSecurityCodeCodec.encodeTransportString(envelope))
                 } else if let str = content.primaryDisplayString, !str.isEmpty {
                     onPayload(str)
                 } else {
@@ -182,10 +184,11 @@ final class NFCNDEFScannerController: NSObject {
         hardwareLock: NTAG215HardwareLockMode,
         writePasswordToUnlockFirst: String? = nil,
         onSuccess: @escaping @MainActor (String) -> Void,
-        onError: @escaping @MainActor (String) -> Void
+        onError: @escaping @MainActor (String) -> Void,
+        onCancel: (@MainActor () -> Void)? = nil
     ) {
         #if canImport(CoreNFC) && os(iOS)
-        guard NFCNDEFReaderSession.readingAvailable else {
+        guard NFCTagReaderSession.readingAvailable else {
             onError("NFC writing is not supported on this device.")
             return
         }
@@ -203,7 +206,8 @@ final class NFCNDEFScannerController: NSObject {
             prompt: "Hold your blank NTAG215 card against your iPhone to write this Salt Pay Card.",
             successNoun: "Salt Pay Card",
             onSuccess: onSuccess,
-            onError: onError
+            onError: onError,
+            onCancel: onCancel
         )
         #else
         onError("CoreNFC is unavailable on this platform.")
@@ -217,10 +221,11 @@ final class NFCNDEFScannerController: NSObject {
         hardwareLock: NTAG215HardwareLockMode,
         writePasswordToUnlockFirst: String? = nil,
         onSuccess: @escaping @MainActor (String) -> Void,
-        onError: @escaping @MainActor (String) -> Void
+        onError: @escaping @MainActor (String) -> Void,
+        onCancel: (@MainActor () -> Void)? = nil
     ) {
         #if canImport(CoreNFC) && os(iOS)
-        guard NFCNDEFReaderSession.readingAvailable else {
+        guard NFCTagReaderSession.readingAvailable else {
             onError("NFC writing is not supported on this device.")
             return
         }
@@ -245,7 +250,8 @@ final class NFCNDEFScannerController: NSObject {
             prompt: "Hold your NTAG215 card against your iPhone to write this eCash Money Order.",
             successNoun: "eCash Check",
             onSuccess: onSuccess,
-            onError: onError
+            onError: onError,
+            onCancel: onCancel
         )
         #else
         onError("CoreNFC is unavailable on this platform.")
@@ -260,84 +266,57 @@ final class NFCNDEFScannerController: NSObject {
         prompt: String,
         successNoun: String,
         onSuccess: @escaping @MainActor (String) -> Void,
-        onError: @escaping @MainActor (String) -> Void
+        onError: @escaping @MainActor (String) -> Void,
+        onCancel: (@MainActor () -> Void)? = nil
     ) {
+        guard NFCTagReaderSession.readingAvailable else {
+            onError("NFC tag writing requires NFCTagReaderSession support on an iPhone.")
+            return
+        }
+
         invalidateActiveSessions()
         isScanning = true
 
-        if case .reversiblePassword(let pin) = hardwareLock {
-            let coordinator = NDEFWriteCoordinator(
-                message: message,
-                lockPermanently: false,
-                onSuccess: { [weak self] capacity in
-                    Task { @MainActor in
-                        guard let self else { return }
-                        self.activeWriteCoordinator = nil
-                        self.applyReversibleNTAG215Password(
-                            passphrase: pin,
-                            previousPassword: writePasswordToUnlockFirst,
-                            onSuccess: {
-                                self.isScanning = false
-                                onSuccess("Wrote \(successNoun) (\(capacity)B tag) with reversible 4-byte write password.")
-                            },
-                            onError: { lockErr in
-                                self.isScanning = false
-                                onSuccess("Wrote NDEF payload to tag, but password config reported: \(lockErr)")
-                            }
-                        )
-                    }
-                },
-                onError: { [weak self] message in
-                    Task { @MainActor in
-                        self?.isScanning = false
-                        self?.activeWriteCoordinator = nil
-                        onError(message)
-                    }
-                },
-                onCancel: { [weak self] in
-                    Task { @MainActor in
-                        self?.isScanning = false
-                        self?.activeWriteCoordinator = nil
-                    }
+        // Single-session CoreNFC write + read-back verification + optional NTAG21x PWD/OTP lock.
+        // Because NFCMiFareTag conforms directly to NFCNDEFTag, executing write, verify, and
+        // MIFARE PWD/PACK/CFG writes in ONE NFCTagReaderSession eliminates the overlapping
+        // NFCNDEFReaderSession -> NFCTagReaderSession teardown race ("Session invalidated unexpectedly").
+        let coordinator = UnifiedNTAG21xWriteCoordinator(
+            message: message,
+            hardwareLock: hardwareLock,
+            unlockPasswordBeforeWrite: writePasswordToUnlockFirst,
+            successNoun: successNoun,
+            onSuccess: { [weak self] capacity, lockSummary in
+                Task { @MainActor in
+                    self?.isScanning = false
+                    self?.activeWriteCoordinator = nil
+                    onSuccess("Wrote & verified \(successNoun) (\(capacity)B tag)\(lockSummary).")
                 }
-            )
-            activeWriteCoordinator = coordinator
-            let session = NFCNDEFReaderSession(delegate: coordinator, queue: nil, invalidateAfterFirstRead: false)
+            },
+            onError: { [weak self] err in
+                Task { @MainActor in
+                    self?.isScanning = false
+                    self?.activeWriteCoordinator = nil
+                    onError(err)
+                }
+            },
+            onCancel: { [weak self] in
+                Task { @MainActor in
+                    self?.isScanning = false
+                    self?.activeWriteCoordinator = nil
+                    onCancel?()
+                }
+            }
+        )
+        activeWriteCoordinator = coordinator
+        if let session = NFCTagReaderSession(pollingOption: [.iso14443, .iso15693], delegate: coordinator, queue: nil) {
             session.alertMessage = prompt
             coordinator.session = session
             session.begin()
         } else {
-            let lockPerm = (hardwareLock == .permanentHardwareLock)
-            let coordinator = NDEFWriteCoordinator(
-                message: message,
-                lockPermanently: lockPerm,
-                onSuccess: { [weak self] capacity in
-                    Task { @MainActor in
-                        self?.isScanning = false
-                        self?.activeWriteCoordinator = nil
-                        let suffix = lockPerm ? " (Permanently Read-Only)" : " (Rewritable)"
-                        onSuccess("Wrote \(successNoun) to \(capacity)-byte NTAG215 card\(suffix).")
-                    }
-                },
-                onError: { [weak self] err in
-                    Task { @MainActor in
-                        self?.isScanning = false
-                        self?.activeWriteCoordinator = nil
-                        onError(err)
-                    }
-                },
-                onCancel: { [weak self] in
-                    Task { @MainActor in
-                        self?.isScanning = false
-                        self?.activeWriteCoordinator = nil
-                    }
-                }
-            )
-            activeWriteCoordinator = coordinator
-            let session = NFCNDEFReaderSession(delegate: coordinator, queue: nil, invalidateAfterFirstRead: false)
-            session.alertMessage = prompt
-            coordinator.session = session
-            session.begin()
+            isScanning = false
+            activeWriteCoordinator = nil
+            onError("Could not start NFCTagReaderSession. Ensure Near Field Communication Tag Reading (`TAG`) entitlement is enabled.")
         }
     }
     #endif
@@ -384,45 +363,6 @@ final class NFCNDEFScannerController: NSObject {
         }
         #else
         onError("CoreNFC is unavailable on this platform.")
-        #endif
-    }
-
-    private func applyReversibleNTAG215Password(
-        passphrase: String,
-        previousPassword: String?,
-        onSuccess: @escaping @MainActor () -> Void,
-        onError: @escaping @MainActor (String) -> Void
-    ) {
-        #if canImport(CoreNFC) && os(iOS)
-        guard NFCTagReaderSession.readingAvailable else {
-            onError("NFCTagReaderSession is unavailable on this device.")
-            return
-        }
-        let pwdBytes = NTAG215HardwareLockMode.fourBytePassword(from: passphrase)
-        let prevBytes = previousPassword.map { NTAG215HardwareLockMode.fourBytePassword(from: $0) }
-        let coordinator = NTAG215LockCoordinator(
-            mode: .setWriteProtection(newPassword: pwdBytes, currentPassword: prevBytes),
-            onSuccess: { [weak self] in
-                Task { @MainActor in
-                    self?.activeTagCommandCoordinator = nil
-                    onSuccess()
-                }
-            },
-            onError: { [weak self] err in
-                Task { @MainActor in
-                    self?.activeTagCommandCoordinator = nil
-                    onError(err)
-                }
-            }
-        )
-        activeTagCommandCoordinator = coordinator
-        if let session = NFCTagReaderSession(pollingOption: .iso14443, delegate: coordinator, queue: nil) {
-            session.alertMessage = "Keep holding card steady to set reversible NTAG write password…"
-            coordinator.session = session
-            session.begin()
-        } else {
-            onError("TAG capability required for PWD protection.")
-        }
         #endif
     }
 
@@ -522,31 +462,64 @@ private final class NDEFReadCoordinator: NSObject, NFCNDEFReaderSessionDelegate,
     }
 }
 
-// MARK: - Dedicated NDEF Write Coordinator
+// MARK: - Single-Session Unified NTAG21x Write + Verify + Hardware Lock Coordinator
 
-private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate, @unchecked Sendable {
-    weak var session: NFCNDEFReaderSession?
+private final class UnifiedNTAG21xWriteCoordinator: NSObject, NFCTagReaderSessionDelegate, @unchecked Sendable {
+    weak var session: NFCTagReaderSession?
     private let message: NFCNDEFMessage
-    private let lockPermanently: Bool
-    private let onSuccess: @Sendable (Int) -> Void
+    private let hardwareLock: NTAG215HardwareLockMode
+    private let unlockPasswordBeforeWrite: String?
+    private let successNoun: String
+    private let onSuccess: @Sendable (Int, String) -> Void
     private let onError: @Sendable (String) -> Void
     private let onCancel: @Sendable () -> Void
 
+    private let completionLock = NSLock()
+    private var hasCompleted = false
+
     init(
         message: NFCNDEFMessage,
-        lockPermanently: Bool,
-        onSuccess: @escaping @Sendable (Int) -> Void,
+        hardwareLock: NTAG215HardwareLockMode,
+        unlockPasswordBeforeWrite: String?,
+        successNoun: String,
+        onSuccess: @escaping @Sendable (Int, String) -> Void,
         onError: @escaping @Sendable (String) -> Void,
         onCancel: @escaping @Sendable () -> Void
     ) {
         self.message = message
-        self.lockPermanently = lockPermanently
+        self.hardwareLock = hardwareLock
+        self.unlockPasswordBeforeWrite = unlockPasswordBeforeWrite
+        self.successNoun = successNoun
         self.onSuccess = onSuccess
         self.onError = onError
         self.onCancel = onCancel
     }
 
-    func readerSession(_ session: NFCNDEFReaderSession, didInvalidateWithError error: Error) {
+    private func claimCompletion() -> Bool {
+        completionLock.lock()
+        defer { completionLock.unlock() }
+        guard !hasCompleted else { return false }
+        hasCompleted = true
+        return true
+    }
+
+    private func finishSuccess(session: NFCTagReaderSession, alert: String, capacity: Int, lockSummary: String) {
+        guard claimCompletion() else { return }
+        session.alertMessage = alert
+        session.invalidate()
+        onSuccess(capacity, lockSummary)
+    }
+
+    private func finishError(session: NFCTagReaderSession, message: String) {
+        guard claimCompletion() else { return }
+        session.invalidate(errorMessage: message)
+        onError(message)
+    }
+
+    func tagReaderSessionDidBecomeActive(_ session: NFCTagReaderSession) {}
+
+    func tagReaderSession(_ session: NFCTagReaderSession, didInvalidateWithError error: Error) {
+        guard claimCompletion() else { return }
         if let nfcError = error as? NFCReaderError,
            nfcError.code == .readerSessionInvalidationErrorUserCanceled {
             onCancel()
@@ -555,11 +528,9 @@ private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate
         onError(error.localizedDescription)
     }
 
-    func readerSession(_ session: NFCNDEFReaderSession, didDetectNDEFs messages: [NFCNDEFMessage]) {}
-
-    func readerSession(_ session: NFCNDEFReaderSession, didDetect tags: [NFCNDEFTag]) {
-        guard let tag = tags.first else {
-            session.invalidate(errorMessage: "No NFC card detected.")
+    func tagReaderSession(_ session: NFCTagReaderSession, didDetect tags: [NFCTag]) {
+        guard let first = tags.first else {
+            finishError(session: session, message: "No NFC card detected.")
             return
         }
         if tags.count > 1 {
@@ -569,54 +540,114 @@ private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate
         }
 
         let sessionBox = UncheckedNFCBox(value: session)
-        let tagBox = UncheckedNFCBox(value: tag)
+        let tagBox = UncheckedNFCBox(value: first)
 
-        session.connect(to: tag) { [weak self] connectError in
+        session.connect(to: first) { [weak self] connectError in
             guard let self else { return }
             let session = sessionBox.value
             let tag = tagBox.value
             if let connectError {
-                session.invalidate(errorMessage: connectError.localizedDescription)
-                self.onError(connectError.localizedDescription)
+                self.finishError(session: session, message: connectError.localizedDescription)
                 return
             }
 
-            tag.queryNDEFStatus { status, capacity, statusError in
+            switch tag {
+            case .miFare(let mifare):
+                self.writeAndLockMiFareTag(mifare, session: session)
+            case .iso7816(let isoTag):
+                if case .reversiblePassword = self.hardwareLock {
+                    self.finishError(session: session, message: "Reversible NTAG21x write password requires an NTAG213/215/216 card.")
+                    return
+                }
+                self.writeAndVerifyGenericNDEFTag(isoTag, session: session, mifareTagForLock: nil)
+            case .iso15693(let iso15Tag):
+                if case .reversiblePassword = self.hardwareLock {
+                    self.finishError(session: session, message: "Reversible NTAG21x write password requires an NTAG213/215/216 card.")
+                    return
+                }
+                self.writeAndVerifyGenericNDEFTag(iso15Tag, session: session, mifareTagForLock: nil)
+            case .feliCa:
+                self.finishError(session: session, message: "FeliCa cards are not supported for NTAG215 NDEF writing.")
+            @unknown default:
+                self.finishError(session: session, message: "Unsupported NFC tag technology.")
+            }
+        }
+    }
+
+    private func writeAndLockMiFareTag(_ mifare: NFCMiFareTag, session: NFCTagReaderSession) {
+        let sessionBox = UncheckedNFCBox(value: session)
+        let mifareBox = UncheckedNFCBox(value: mifare)
+
+        if let prevPass = unlockPasswordBeforeWrite, !prevPass.isEmpty {
+            let pwdBytes = NTAG215HardwareLockMode.fourBytePassword(from: prevPass)
+            mifare.sendMiFareCommand(commandPacket: Data([0x1B] + pwdBytes)) { [weak self] _, authErr in
+                guard let self else { return }
                 let session = sessionBox.value
-                let tag = tagBox.value
-                if let statusError {
-                    session.invalidate(errorMessage: statusError.localizedDescription)
-                    self.onError(statusError.localizedDescription)
+                let mifare = mifareBox.value
+                if let authErr {
+                    self.finishError(session: session, message: "Existing NTAG write password failed: \(authErr.localizedDescription)")
+                    return
+                }
+                self.writeAndVerifyGenericNDEFTag(mifare, session: session, mifareTagForLock: mifare)
+            }
+        } else {
+            writeAndVerifyGenericNDEFTag(mifare, session: session, mifareTagForLock: mifare)
+        }
+    }
+
+    private func writeAndVerifyGenericNDEFTag(
+        _ ndefTag: NFCNDEFTag,
+        session: NFCTagReaderSession,
+        mifareTagForLock: NFCMiFareTag?
+    ) {
+        let sessionBox = UncheckedNFCBox(value: session)
+        let ndefBox = UncheckedNFCBox(value: ndefTag)
+        let mifareBox = UncheckedNFCBox(value: mifareTagForLock)
+
+        ndefTag.queryNDEFStatus { [weak self] status, capacity, statusError in
+            guard let self else { return }
+            let session = sessionBox.value
+            let ndefTag = ndefBox.value
+
+            if let statusError {
+                self.finishError(session: session, message: statusError.localizedDescription)
+                return
+            }
+
+            switch status {
+            case .notSupported:
+                self.finishError(session: session, message: "Tag does not support NDEF. Format the blank NTAG215 card first or try another tag.")
+                return
+            case .readOnly:
+                self.finishError(session: session, message: "This NFC card is permanently read-only and cannot be rewritten.")
+                return
+            case .readWrite:
+                let msgSize = self.message.length
+                guard msgSize <= capacity else {
+                    self.finishError(session: session, message: "Payload (\(msgSize)B) exceeds card capacity (\(capacity)B).")
                     return
                 }
 
-                switch status {
-                case .notSupported:
-                    let msg = "Tag does not support NDEF. Format the blank NTAG215 card first or try another tag."
-                    session.invalidate(errorMessage: msg)
-                    self.onError(msg)
-                case .readOnly:
-                    let msg = "This NFC card is permanently read-only and cannot be rewritten."
-                    session.invalidate(errorMessage: msg)
-                    self.onError(msg)
-                case .readWrite:
-                    let msgSize = self.message.length
-                    guard msgSize <= capacity else {
-                        let msg = "Payload (\(msgSize)B) exceeds card capacity (\(capacity)B)."
-                        session.invalidate(errorMessage: msg)
-                        self.onError(msg)
+                session.alertMessage = "Writing \(self.successNoun) (\(msgSize)B)…"
+                ndefTag.writeNDEF(self.message) { writeError in
+                    let session = sessionBox.value
+                    let ndefTag = ndefBox.value
+                    if let writeError {
+                        self.finishError(session: session, message: writeError.localizedDescription)
                         return
                     }
 
-                    tag.writeNDEF(self.message) { writeError in
+                    // Mandatory post-write byte-for-byte read-back verification before locking or succeeding.
+                    ndefTag.readNDEF { readBackMessage, readBackError in
                         let session = sessionBox.value
-                        let tag = tagBox.value
-                        if let writeError {
-                            session.invalidate(errorMessage: writeError.localizedDescription)
-                            self.onError(writeError.localizedDescription)
+                        let ndefTag = ndefBox.value
+                        let mifare = mifareBox.value
+                        if let readBackError {
+                            self.finishError(session: session, message: "Post-write read-back failed: \(readBackError.localizedDescription)")
                             return
                         }
 
+<<<<<<< Updated upstream
                         if self.lockPermanently {
                             tag.writeLock { lockError in
                                 let session = sessionBox.value
@@ -633,15 +664,163 @@ private final class NDEFWriteCoordinator: NSObject, NFCNDEFReaderSessionDelegate
                             session.alertMessage = "eCash Check written (\(msgSize)B / \(capacity)B)."
                             session.invalidate()
                             self.onSuccess(capacity)
+=======
+                        guard let readBackMessage,
+                              Self.messagesMatchByteForByte(expected: self.message, actual: readBackMessage) else {
+                            self.finishError(session: session, message: NFCTransportError.readBackVerificationMismatch.localizedDescription)
+                            return
+                        }
+
+                        switch self.hardwareLock {
+                        case .none:
+                            self.finishSuccess(
+                                session: session,
+                                alert: "\(self.successNoun) written & verified (\(msgSize)B / \(capacity)B).",
+                                capacity: capacity,
+                                lockSummary: " (Rewritable)"
+                            )
+
+                        case .permanentHardwareLock:
+                            ndefTag.writeLock { lockError in
+                                let session = sessionBox.value
+                                if let lockError {
+                                    self.finishError(session: session, message: lockError.localizedDescription)
+                                } else {
+                                    self.finishSuccess(
+                                        session: session,
+                                        alert: "\(self.successNoun) written, verified & permanently locked.",
+                                        capacity: capacity,
+                                        lockSummary: " (Permanently Read-Only)"
+                                    )
+                                }
+                            }
+
+                        case .reversiblePassword(let pin):
+                            guard let mifare else {
+                                self.finishError(session: session, message: "Reversible NTAG21x write password requires a MIFARE Ultralight / NTAG215 chip.")
+                                return
+                            }
+                            session.alertMessage = "Applying reversible write password…"
+                            self.applyReversiblePasswordInSameSession(
+                                mifare: mifare,
+                                passphrase: pin,
+                                capacity: capacity,
+                                session: session
+                            )
+>>>>>>> Stashed changes
                         }
                     }
-                @unknown default:
-                    session.invalidate(errorMessage: "Unknown tag NDEF state.")
-                    self.onError("Unknown tag NDEF state.")
                 }
+            @unknown default:
+                self.finishError(session: session, message: "Unknown tag NDEF state.")
             }
         }
     }
+<<<<<<< Updated upstream
+=======
+
+    private func applyReversiblePasswordInSameSession(
+        mifare: NFCMiFareTag,
+        passphrase: String,
+        capacity: Int,
+        session: NFCTagReaderSession
+    ) {
+        let sessionBox = UncheckedNFCBox(value: session)
+        let mifareBox = UncheckedNFCBox(value: mifare)
+        let newPwd = NTAG215HardwareLockMode.fourBytePassword(from: passphrase)
+
+        // GET_VERSION (0x60) identifies exact NTAG213/215/216 configuration page addresses.
+        mifare.sendMiFareCommand(commandPacket: Data([0x60])) { [weak self] versionData, vErr in
+            guard let self else { return }
+            let session = sessionBox.value
+            let mifare = mifareBox.value
+            guard vErr == nil, versionData.count >= 7 else {
+                self.finishError(session: session, message: "NDEF written, but failed querying NTAG21x version (`GET_VERSION`).")
+                return
+            }
+
+            let cfg0Page: UInt8
+            switch versionData[6] {
+            case 0x0F: cfg0Page = 0x29 // NTAG213
+            case 0x11: cfg0Page = 0x83 // NTAG215
+            case 0x13: cfg0Page = 0xE3 // NTAG216
+            default:
+                self.finishError(session: session, message: "Unsupported NTAG variant (size byte 0x\(String(format: "%02x", versionData[6]))).")
+                return
+            }
+
+            let cfg1Page = cfg0Page &+ 1
+            let pwdPage = cfg0Page &+ 2
+            let packPage = cfg0Page &+ 3
+
+            mifare.sendMiFareCommand(commandPacket: Data([0x30, cfg0Page])) { cfgData, readErr in
+                let session = sessionBox.value
+                let mifare = mifareBox.value
+                guard readErr == nil, cfgData.count >= 8 else {
+                    self.finishError(session: session, message: "NDEF written, but failed reading NTAG configuration pages.")
+                    return
+                }
+
+                var cfg0Bytes = Array(cfgData[0..<4])
+                var cfg1Bytes = Array(cfgData[4..<8])
+                cfg0Bytes[3] = 0x04 // AUTH0 = Page 4 (protects all user NDEF memory from unauthorized writes)
+                cfg1Bytes[0] &= 0x7F // PROT = 0 (reads remain open for iOS Background Tag Reading!)
+
+                let cmds: [Data] = [
+                    Data([0xA2, pwdPage] + newPwd),
+                    Data([0xA2, packPage, 0x53, 0x4C, 0x00, 0x00]), // PACK 'SL'
+                    Data([0xA2, cfg1Page] + cfg1Bytes),
+                    Data([0xA2, cfg0Page] + cfg0Bytes)
+                ]
+                self.sendCommandsSequentially(cmds, to: mifare, capacity: capacity, session: session)
+            }
+        }
+    }
+
+    private func sendCommandsSequentially(
+        _ commands: [Data],
+        to tag: NFCMiFareTag,
+        capacity: Int,
+        session: NFCTagReaderSession
+    ) {
+        guard let first = commands.first else {
+            finishSuccess(
+                session: session,
+                alert: "\(successNoun) written, verified & password-protected.",
+                capacity: capacity,
+                lockSummary: " with reversible 4-byte write password"
+            )
+            return
+        }
+        let sessionBox = UncheckedNFCBox(value: session)
+        let tagBox = UncheckedNFCBox(value: tag)
+        tag.sendMiFareCommand(commandPacket: first) { [weak self] _, err in
+            guard let self else { return }
+            let session = sessionBox.value
+            let tag = tagBox.value
+            if let err {
+                self.finishError(session: session, message: "NDEF written, but password write failed: \(err.localizedDescription)")
+                return
+            }
+            self.sendCommandsSequentially(Array(commands.dropFirst()), to: tag, capacity: capacity, session: session)
+        }
+    }
+
+    private static func messagesMatchByteForByte(
+        expected: NFCNDEFMessage,
+        actual: NFCNDEFMessage
+    ) -> Bool {
+        guard expected.records.count == actual.records.count else { return false }
+        for (lhs, rhs) in zip(expected.records, actual.records) {
+            if lhs.typeNameFormat != rhs.typeNameFormat ||
+                lhs.type != rhs.type ||
+                lhs.payload != rhs.payload {
+                return false
+            }
+        }
+        return true
+    }
+>>>>>>> Stashed changes
 }
 
 // MARK: - NTAG21x Reversible Write-Password Lock / Unlock Coordinator

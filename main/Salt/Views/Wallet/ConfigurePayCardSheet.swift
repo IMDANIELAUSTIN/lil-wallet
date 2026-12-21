@@ -45,6 +45,7 @@ struct ConfigurePayCardSheet: View {
     @State private var writePassword: String = "4242"
     @State private var showPermanentLockConfirmation = false
     @State private var isWriting = false
+    @State private var sliderResetToken = UUID()
     @State private var statusMessage: String?
     @State private var errorMessage: String?
     @State private var generatedPreviewURL: String?
@@ -248,12 +249,13 @@ struct ConfigurePayCardSheet: View {
 
                 Section {
                     SlideToConfirmSlider(
-                        title: nfcController.isReadingAvailable ? "Slide to Write Pay Card" : "Slide to Generate Card Link",
+                        title: nfcController.isReadingAvailable ? "Slide to Authenticate & Write Card" : "Slide to Generate Card Link",
                         confirmedTitle: isWriting ? "Hold NTAG215 Card Near Top…" : "Card Written",
                         tint: accent,
                         appColor: appearance.currentAppColor,
                         isDisabled: preview.url == nil || isWriting,
-                        isProcessing: false
+                        isProcessing: false,
+                        resetToken: sliderResetToken
                     ) {
                         if hardwareLockModeIndex == 2 {
                             showPermanentLockConfirmation = true
@@ -279,7 +281,9 @@ struct ConfigurePayCardSheet: View {
                 Button("Write & Permanently Lock", role: .destructive) {
                     performWrite(urlString: preview.url)
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) {
+                    sliderResetToken = UUID()
+                }
             } message: {
                 Text("This permanently fuses the NTAG215 chip to Read-Only so nobody can ever change these addresses. To update addresses later, you must write a new blank NTAG215 card.")
             }
@@ -304,34 +308,56 @@ struct ConfigurePayCardSheet: View {
 
     private func performWrite(urlString: String?) {
         guard let urlString else { return }
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
         errorMessage = nil
         statusMessage = nil
-        generatedPreviewURL = urlString
 
-        guard nfcController.isReadingAvailable else {
-            statusMessage = "Card Universal Link generated. Physical NFC writing requires an iPhone."
-            return
-        }
-
-        isWriting = true
-        let lockMode: NTAG215HardwareLockMode
-        switch hardwareLockModeIndex {
-        case 1: lockMode = .reversiblePassword(passphrase: writePassword)
-        case 2: lockMode = .permanentHardwareLock
-        default: lockMode = .none
-        }
-
-        nfcController.writeMultiAddressPayCardToNTAG215(
-            universalLinkURL: urlString,
-            hardwareLock: lockMode,
-            onSuccess: { message in
-                isWriting = false
-                statusMessage = message
-            },
-            onError: { err in
-                isWriting = false
-                errorMessage = err
+        Task {
+            do {
+                try await BiometricSpendAuthorizer.authorizeIfRequired(
+                    action: .nfcCardWrite,
+                    reason: "Authenticate to write your Salt Pay Card onto this NFC tag."
+                )
+            } catch {
+                errorMessage = error.localizedDescription
+                sliderResetToken = UUID()
+                return
             }
-        )
+
+            generatedPreviewURL = urlString
+
+            guard nfcController.isReadingAvailable else {
+                statusMessage = "Card Universal Link generated. Physical NFC writing requires an iPhone."
+                return
+            }
+
+            isWriting = true
+            let lockMode: NTAG215HardwareLockMode
+            switch hardwareLockModeIndex {
+            case 1: lockMode = .reversiblePassword(passphrase: writePassword)
+            case 2: lockMode = .permanentHardwareLock
+            default: lockMode = .none
+            }
+
+            nfcController.writeMultiAddressPayCardToNTAG215(
+                universalLinkURL: urlString,
+                hardwareLock: lockMode,
+                onSuccess: { message in
+                    isWriting = false
+                    statusMessage = message
+                },
+                onError: { err in
+                    isWriting = false
+                    errorMessage = err
+                    sliderResetToken = UUID()
+                },
+                onCancel: {
+                    isWriting = false
+                    sliderResetToken = UUID()
+                }
+            )
+        }
     }
 }

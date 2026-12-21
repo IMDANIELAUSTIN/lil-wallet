@@ -40,7 +40,7 @@ enum SaltBackendConfig {
 
     static var baseURLString: String {
         get {
-            UserDefaults.standard.string(forKey: baseURLKey) ?? "https://api.saltwallet.app"
+            UserDefaults.standard.string(forKey: baseURLKey) ?? "https://salt-wallet-backend.n56cchwdzz.workers.dev"
         }
         set {
             UserDefaults.standard.set(newValue.trimmingCharacters(in: .whitespacesAndNewlines), forKey: baseURLKey)

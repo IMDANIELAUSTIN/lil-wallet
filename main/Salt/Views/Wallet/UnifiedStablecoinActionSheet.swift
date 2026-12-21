@@ -27,6 +27,7 @@ struct UnifiedStablecoinActionSheet: View {
     @State private var destinationAddress: String = ""
     @State private var gasSponsored: Bool = true
     @State private var isSubmitting: Bool = false
+    @State private var authErrorMessage: String?
 
     private var networkEnv: SaltNetworkEnvironment {
         SaltBackendConfig.networkEnvironment
@@ -294,7 +295,10 @@ struct UnifiedStablecoinActionSheet: View {
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
             .listRowBackground(Color.clear)
         } footer: {
-            if let status = stablecoinService.lastStatusMessage {
+            if let authErrorMessage {
+                Text(authErrorMessage)
+                    .foregroundStyle(SaltAccessiblePalette.negativeText(scheme: colorScheme, contrast: colorSchemeContrast))
+            } else if let status = stablecoinService.lastStatusMessage {
                 Text(status)
             } else {
                 Text("Each tap generates one unique UUID idempotencyKey so flaky cellular drops never double-charge or double-sponsor gas.")
@@ -336,19 +340,36 @@ struct UnifiedStablecoinActionSheet: View {
 
     private func submitStablecoinOperation() {
         isSubmitting = true
+        authErrorMessage = nil
         let dest = destinationAddress.trimmingCharacters(in: .whitespacesAndNewlines)
+        let authAction: SaltAuthAction = {
+            switch selectedAction {
+            case .send: return .send
+            case .bridge, .swap: return .exchange
+            case .earn, .borrow: return .transfer
+            case .receive: return .receiveOrClaim
+            }
+        }()
         Task {
-            _ = await stablecoinService.submitOperation(
-                action: selectedAction,
-                asset: assetSymbol,
-                amount: amountText,
-                sourceChain: sourceChain,
-                destinationChain: (selectedAction == .bridge || selectedAction == .swap) ? destinationChain : nil,
-                sourceAddress: activeAddress,
-                destinationAddress: dest.isEmpty ? nil : dest,
-                gasSponsored: gasSponsored,
-                environment: networkEnv
-            )
+            do {
+                try await BiometricSpendAuthorizer.authorizeIfRequired(
+                    action: authAction,
+                    reason: "Authorize \(selectedAction.rawValue.lowercased())ing \(amountText) \(assetSymbol) on \(sourceChain)."
+                )
+                _ = await stablecoinService.submitOperation(
+                    action: selectedAction,
+                    asset: assetSymbol,
+                    amount: amountText,
+                    sourceChain: sourceChain,
+                    destinationChain: (selectedAction == .bridge || selectedAction == .swap) ? destinationChain : nil,
+                    sourceAddress: activeAddress,
+                    destinationAddress: dest.isEmpty ? nil : dest,
+                    gasSponsored: gasSponsored,
+                    environment: networkEnv
+                )
+            } catch {
+                authErrorMessage = error.localizedDescription
+            }
             isSubmitting = false
         }
     }

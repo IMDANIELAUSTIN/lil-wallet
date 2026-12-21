@@ -58,6 +58,7 @@ final class SaltAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
 @main
 struct SaltApp: App {
     @UIApplicationDelegateAdaptor(SaltAppDelegate.self) private var appDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var appearance = Appearance()
     @StateObject private var wallet = Wallet()
     @StateObject private var mediaPlayer = MediaPlayerManager()
@@ -65,6 +66,16 @@ struct SaltApp: App {
     @StateObject private var transcodeManager = MediaTranscodeManager()
     let persistenceController = PersistenceController.shared
 
+<<<<<<< Updated upstream
+=======
+    init() {
+        SaltTipCoordinator.shared.configureTipKit()
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            CashuAutoRedemptionMonitor.shared.startMonitoring()
+        }
+    }
+
+>>>>>>> Stashed changes
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -83,6 +94,13 @@ struct SaltApp: App {
                 .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                     if let webURL = activity.webpageURL {
                         handleIncomingURL(webURL)
+                    }
+                }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        Task { @MainActor in
+                            _ = await CashuAutoRedemptionMonitor.shared.attemptAutoRedemptionIfEligible()
+                        }
                     }
                 }
         }
