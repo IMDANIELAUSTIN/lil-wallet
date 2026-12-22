@@ -16,13 +16,22 @@ struct AddWalletView: View {
         case name
         case address
     }
+    enum AddMode: String, CaseIterable, Identifiable {
+        case sovereignBitcoin = "Sovereign Bitcoin"
+        case watchEthereum = "Watch Ethereum / ENS"
+        var id: String { rawValue }
+    }
+
+    @State private var addMode: AddMode = .watchEthereum
+    @State private var showSeedForgeSheet = false
+    @State private var showBitcoinImportSheet = false
     @State var name = ""
     @State var address = ""
     @FocusState private var focusedField: Field?
     @AppStorage("currentWalletAddress") private var currentWalletAddress: String = ""
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.createdAt, ascending: true)],
-        animation: .default)
+        animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
@@ -38,21 +47,58 @@ struct AddWalletView: View {
     
     var body: some View {
         Form {
-            Section(content: {
-                TextField("Name", text: $name)
-                    .focused($focusedField, equals: .name)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .submitLabel(.next)
-                
-                TextField("Address", text: $address)
-                    .focused($focusedField, equals: .address)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled(true)
-                    .submitLabel(.done)
-            }, footer: {
-                Text("Ethereum address or ENS name")
-            })
+            Section {
+                Picker("Wallet Type", selection: $addMode) {
+                    ForEach(AddMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
+
+            if addMode == .sovereignBitcoin {
+                Section {
+                    Button {
+                        showSeedForgeSheet = true
+                    } label: {
+                        Label("Create Sovereign Vault (24-Word BIP-39 + BIP-84)", systemImage: "shield.lefthalf.filled")
+                            .font(.subheadline.weight(.semibold))
+                    }
+
+                    Button {
+                        showBitcoinImportSheet = true
+                    } label: {
+                        Label("Recover / Import Existing Vault", systemImage: "arrow.down.doc")
+                            .font(.subheadline.weight(.medium))
+                    }
+                } footer: {
+                    Text("Uses Apple's hardware CSPRNG with optional 3D dual-dice entropy, BIP-84 Native SegWit default, and Secure Enclave + ML-KEM-768 sealing.")
+                }
+            } else {
+                Section(content: {
+                    TextField("Name", text: $name)
+                        .focused($focusedField, equals: .name)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                        .submitLabel(.next)
+                    
+                    TextField("Address", text: $address)
+                        .focused($focusedField, equals: .address)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled(true)
+                        .submitLabel(.done)
+                }, footer: {
+                    Text("Ethereum address or ENS name")
+                })
+            }
+        }
+        .sheet(isPresented: $showSeedForgeSheet) {
+            DiceEntropySeedForgeSheet()
+                .environmentObject(appearance)
+        }
+        .sheet(isPresented: $showBitcoinImportSheet) {
+            BitcoinVaultDetailSheet(initialMode: .importRecovery)
+                .environmentObject(appearance)
         }
         .font(.system(.body, design: appearance.getAppFont()))
         .toolbar(content: {
@@ -66,18 +112,20 @@ struct AddWalletView: View {
                 }
             }
             
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button(action: saveWallet, label: {
-                    if self.loading {
-                        ProgressView()
-                    } else {
-                        Text("Save")
-                            .font(.system(.headline, design: appearance.getAppFont()))
+            if addMode == .watchEthereum {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: saveWallet, label: {
+                        if self.loading {
+                            ProgressView()
+                        } else {
+                            Text("Save")
+                                .font(.system(.headline, design: appearance.getAppFont()))
+                        }
+                    })
+                    .disabled(!isValid() || self.loading)
+                    .alert("Failed to load wallet", isPresented: $showAlert) {
+                        Button("OK", role: .cancel) { }
                     }
-                })
-                .disabled(!isValid() || self.loading)
-                .alert("Failed to load wallet", isPresented: $showAlert) {
-                    Button("OK", role: .cancel) { }
                 }
             }
         })

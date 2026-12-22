@@ -7,6 +7,7 @@ export interface Env {
 
   // Public Wrangler variables
   IOS_BUNDLE_ID: string;
+  ORCHARD_IOS_BUNDLE_ID?: string;
   APPLE_TEAM_ID: string;
   APNS_ENVIRONMENT: string; // "sandbox" | "production"
 
@@ -27,4 +28,9 @@ export interface Env {
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
   APNS_PRIVATE_KEY_P8?: string;
+  PLAID_CLIENT_ID?: string;
+  PLAID_SECRET?: string;
+  PLAID_ENV?: string;
+  PLAID_REDIRECT_URI?: string;
+  MEDAL_MINTER_API_KEY?: string;
 }

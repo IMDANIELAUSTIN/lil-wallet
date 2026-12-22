@@ -153,7 +153,7 @@ struct MediaTranscodeSheet: View {
     private var encoderFootnote: String {
         switch videoCodec {
         case .losslessCopy:
-            return "Zero re-encoding: remuxes streams losslessly while preserving Dolby Vision RPU, Dolby Atmos, chapters, and original quality."
+            return "Zero re-encoding: remuxes streams losslessly while preserving dynamic HDR and spatial-audio metadata, chapters, and original quality."
         case .avcHardware, .hevcHardware10Bit:
             return "Uses Apple Silicon VideoToolbox hardware encoding for maximum speed and low battery impact."
         case .av1SVT:

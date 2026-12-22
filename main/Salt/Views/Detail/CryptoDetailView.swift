@@ -30,7 +30,7 @@ struct CryptoDetailView: View {
                             .fontWeight(.bold)
                             .multilineTextAlignment(.center)
                             .contentTransition(.numericText(value: token.price?.value ?? 0))
-                            .animation(.default, value: token.price?.value ?? 0)
+                            .animation(OrchardMotion.snappy, value: token.price?.value ?? 0)
                         
                         VStack(spacing: 4) {
                             Text(token.symbol.uppercased())
@@ -115,7 +115,7 @@ struct CryptoDetailView: View {
                                 : SaltAccessiblePalette.positiveText(scheme: colorScheme, contrast: colorSchemeContrast)
                         )
                         .contentTransition(.numericText(value: token.price?.relative_change ?? 0))
-                        .animation(.default, value: token.price?.relative_change ?? 0)
+                        .animation(OrchardMotion.snappy, value: token.price?.relative_change ?? 0)
                 }
             })
             
@@ -128,7 +128,7 @@ struct CryptoDetailView: View {
                         .lineLimit(1)
                         .font(.system(.headline, design: appFont))
                         .contentTransition(.numericText(value: token.tokenQuantity()))
-                        .animation(.default, value: token.tokenQuantity())
+                        .animation(OrchardMotion.snappy, value: token.tokenQuantity())
                 }
                 
                 HStack {
@@ -138,7 +138,7 @@ struct CryptoDetailView: View {
                     Text("\(wallet.formatCurrency(value: token.value()))")
                         .font(.system(.headline, design: appFont))
                         .contentTransition(.numericText(value: token.value()))
-                        .animation(.default, value: token.value())
+                        .animation(OrchardMotion.snappy, value: token.value())
                 }
             }, header: {
                 Text("Wallet")

@@ -24,7 +24,7 @@ struct MediaEngineSettingsView: View {
             Section {
                 capabilityRow("AVC (H.264)", supported: hwReport.h264Hardware, fallback: "VideoToolbox HW")
                 capabilityRow("HEVC (H.265)", supported: hwReport.hevcHardware, fallback: "VideoToolbox HW")
-                capabilityRow("Dolby Vision HEVC", supported: hwReport.dolbyVisionHEVCHardware, fallback: "VideoToolbox + EDR")
+                capabilityRow("Dynamic HDR HEVC", supported: hwReport.dolbyVisionHEVCHardware, fallback: "VideoToolbox + EDR")
                 capabilityRow("VP9", supported: hwReport.vp9Hardware, fallback: "ARM64 NEON libvpx")
                 capabilityRow("AV1", supported: hwReport.av1Hardware, fallback: "ARM64 NEON dav1d")
                 capabilityRow("VVC (H.266)", supported: hwReport.vvcHardware, fallback: "FFmpeg 9 ARM64 NEON + VVenC")
@@ -40,21 +40,21 @@ struct MediaEngineSettingsView: View {
                 LabeledContent("License", value: "LGPL v3.0 (Dynamic XCFrameworks)")
                 LabeledContent("AV2 Adapter", value: AVMRuntimeRegistrar.isAVMCompiled ? "AVM v1.0.0 Active" : "Pluggable Standby")
                 Toggle("Always Prefer FFmpeg Engine", isOn: $mediaPlayer.preferFFmpegEngine)
+                NavigationLink("FFmpeg Legal, Licenses & Relinking") {
+                    FFmpegLegalView()
+                        .environmentObject(appearance)
+                }
             } header: {
                 Text("FFmpeg 9 Engine")
             }
 
             Section {
-                LabeledContent("Dolby Vision", value: "Native Profiles 5 / 8.1 / 8.4 + RPU")
-                LabeledContent("Dolby Atmos (DD+ JOC)", value: "Active (Spatial Audio Passthrough)")
-                LabeledContent(
-                    "Dolby AC-4 (DAA SDK)",
-                    value: SaltDAADecoder.isSDKIntegrated ? "Active (v\(mediaPlayer.dolbyAC4Engine.status.daaVersion))" : "Pending Drop-In"
-                )
+                LabeledContent("Dynamic HDR", value: "System-managed playback")
+                LabeledContent("Spatial Audio", value: "System-managed playback")
             } header: {
-                Text("Dolby Vision & Dolby Atmos")
+                Text("HDR & Spatial Audio")
             } footer: {
-                Text("To activate Dolby AC-4 decoding once your Dolby account is approved, copy the 3 licensed DAA SDK files into Vendor/DolbyDAA/ and run ./Scripts/setup-dolby-daa.sh.")
+                Text("Playback is provided by Apple system frameworks and depends on the media format, device, and connected output route.")
             }
 
             Section {

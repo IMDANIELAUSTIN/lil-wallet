@@ -38,7 +38,7 @@ struct MediaImportSheet: View {
                                 Text("Import from Files")
                                     .font(.system(.body, design: appFont).weight(.semibold))
                                     .foregroundStyle(Color.appPrimary)
-                                Text("MP4, MOV, MKV, WebM, AV1, AV2, VVC, VP9, AC-4")
+                                Text("MP4, MOV, MKV, WebM, AV1, AV2, VVC, VP9")
                                     .font(.system(.caption, design: appFont))
                                     .foregroundStyle(.secondary)
                             }
@@ -59,7 +59,7 @@ struct MediaImportSheet: View {
                                 Text("Import from Photos Library")
                                     .font(.system(.body, design: appFont).weight(.semibold))
                                     .foregroundStyle(Color.appPrimary)
-                                Text("Preserves original 10-bit HDR & Dolby Vision assets")
+                                Text("Preserves original 10-bit and dynamic HDR assets")
                                     .font(.system(.caption, design: appFont))
                                     .foregroundStyle(.secondary)
                             }

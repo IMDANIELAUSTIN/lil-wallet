@@ -113,7 +113,7 @@ extension Color {
     static let appPrimary = Color(uiColor: .appPrimary)
 }
 
-enum AppColor: String, Hashable, CaseIterable, Sendable {
+enum AppColor: String, Hashable, CaseIterable, Codable, Sendable {
     case monochrome
     case red
     case orange

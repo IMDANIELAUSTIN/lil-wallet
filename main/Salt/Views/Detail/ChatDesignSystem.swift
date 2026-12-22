@@ -104,11 +104,11 @@ public enum OrchardDesign {
 // MARK: - Motion & Haptics
 
 public enum OrchardMotion {
-    public static let snappy = Animation.spring(duration: 0.3, bounce: 0)
-    public static let enter = Animation.spring(duration: 0.4, bounce: 0)
-    public static let exit = Animation.easeIn(duration: 0.15)
-    public static let press = Animation.spring(duration: 0.15, bounce: 0)
-    public static let standard = Animation.spring(duration: 0.35, bounce: 0)
+    public static let snappy = Animation.snappy
+    public static let enter = snappy
+    public static let exit = snappy
+    public static let press = Animation.snappy(duration: 0.15)
+    public static let standard = snappy
 
     public enum HapticStyle: Sendable {
         case selection, light, medium, success, warning
@@ -152,7 +152,7 @@ public struct TactileButtonStyle: ButtonStyle {
         configuration.label
             .frame(maxWidth: buttonSizing == .flexible ? .infinity : nil)
             .scaleEffect(isStatic ? 1.0 : (configuration.isPressed ? scale : 1.0))
-            .animation(.spring(duration: 0.15, bounce: 0), value: configuration.isPressed)
+            .animation(OrchardMotion.press, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, isPressed in
                 if isPressed {
                     haptic?.fire()
@@ -301,7 +301,7 @@ public struct LiquidGlassScrollToBottomButton: View {
     private var transitionAnimation: Animation {
         reduceMotion
             ? .easeInOut(duration: 0.18)
-            : .spring(response: 0.34, dampingFraction: 0.78)
+            : OrchardMotion.snappy
     }
 
     private var buttonTransition: AnyTransition {

@@ -249,9 +249,6 @@ struct PrimaryCapsuleButtonStyle: ButtonStyle {
             .contentShape(.capsule)
             .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.97 : 1.0))
             .opacity(configuration.isPressed ? 0.9 : 1.0)
-            .animation(reduceMotion ? nil : .spring(duration: 0.16, bounce: 0), value: configuration.isPressed)
-    }
-}
-            .animation(.snappy(duration: 0.15, extraBounce: 0.1), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.16), value: configuration.isPressed)
     }
 }

@@ -20,7 +20,6 @@ struct ContactBookView: View {
 
     var body: some View {
         let appFont = appearance.getAppFont()
-        let accent = appearance.getAppColor()
 
         List {
             Section {

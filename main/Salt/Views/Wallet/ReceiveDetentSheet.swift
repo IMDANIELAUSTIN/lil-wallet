@@ -24,13 +24,11 @@ struct ReceiveDetentSheet: View {
     @State private var btcService = BitcoinWalletService.shared
     @State private var cashuService = CashuWalletService.shared
     @State private var showMoneyOrderSheet = false
-<<<<<<< Updated upstream
-=======
     @State private var showBluetoothTransferSheet = false
     @State private var showSeedForgeSheet = false
     @State private var showBitcoinVaultSheet = false
->>>>>>> Stashed changes
     @State private var btcError: String?
+    @State private var isProvisioningBitcoin = false
 
     var body: some View {
         NavigationStack {
@@ -75,8 +73,6 @@ struct ReceiveDetentSheet: View {
                 ReceiveECashMoneyOrderSheet()
                     .environmentObject(appearance)
             }
-<<<<<<< Updated upstream
-=======
             .sheet(isPresented: $showBluetoothTransferSheet) {
                 BluetoothTransferSheet(initialTab: .receive, prefilledAsset: selectedAsset)
                     .environmentObject(appearance)
@@ -89,12 +85,19 @@ struct ReceiveDetentSheet: View {
                 BitcoinVaultDetailSheet()
                     .environmentObject(appearance)
             }
->>>>>>> Stashed changes
             .onAppear {
                 selectedAsset = WalletAssetRail(rawValue: selectedAssetRaw) ?? .ethereum
             }
             .onChange(of: selectedAsset) { _, newValue in
                 selectedAssetRaw = newValue.rawValue
+            }
+            .task(id: selectedAsset) {
+                guard selectedAsset == .bitcoin,
+                      btcService.isBDKLinked,
+                      btcService.hasSovereignWallet,
+                      btcService.currentReceiveAddress.isEmpty,
+                      !isProvisioningBitcoin else { return }
+                await provisionOrLoadBitcoinWallet()
             }
         }
     }
@@ -115,11 +118,22 @@ struct ReceiveDetentSheet: View {
                         .truncationMode(.middle)
                         .padding(.horizontal, 24)
 
-                    Text("\(btcService.selectedNetwork.displayName) · Fresh address rotation protects privacy.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    if btcService.isSyncing {
+                        HStack(spacing: 6) {
+                            ProgressView()
+                                .controlSize(.mini)
+                            Text("Syncing \(btcService.selectedNetwork.displayName)…")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                         .padding(.horizontal, 28)
+                    } else {
+                        Text("\(btcService.selectedNetwork.displayName) · \(btcService.selectedScriptStandard.shortBadge) · Fresh address rotation protects privacy.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 28)
+                    }
 
                     HStack(spacing: 10) {
                         Button {
@@ -140,8 +154,6 @@ struct ReceiveDetentSheet: View {
                         .accessibilityLabel("Rotate Fresh Address")
                     }
                     .padding(.horizontal, 24)
-<<<<<<< Updated upstream
-=======
 
                     HStack(spacing: 12) {
                         Button {
@@ -173,29 +185,26 @@ struct ReceiveDetentSheet: View {
                     }
                     .buttonStyle(SaltSecondaryButtonStyle(appColor: appearance.currentAppColor, minHeight: 42, fullWidth: true))
                     .padding(.horizontal, 24)
->>>>>>> Stashed changes
                 } else {
                     ContentUnavailableView(
                         "Provision Bitcoin Vault",
                         systemImage: "bitcoinsign.circle",
-                        description: Text("Generate a sovereign non-custodial BIP-86 Taproot wallet sealed with Secure Enclave + ML-KEM-768.")
+                        description: Text("Create a sovereign 24-word BIP-39 + BIP-84 Native SegWit wallet with hardware-sealed protection and optional 3D dual-dice entropy.")
                     )
                     Button {
-                        Task {
-                            do {
-                                try await btcService.createOrLoadSovereignWallet()
-                                if btcService.currentReceiveAddress.isEmpty {
-                                    btcError = btcService.statusMessage
-                                }
-                            } catch {
-                                btcError = error.localizedDescription
-                            }
-                        }
+                        showSeedForgeSheet = true
                     } label: {
-                        Text("Create Sovereign Bitcoin Wallet")
-                            .font(.subheadline.weight(.semibold))
+                        HStack(spacing: 8) {
+                            if isProvisioningBitcoin {
+                                ProgressView()
+                                    .controlSize(.small)
+                            }
+                            Text(isProvisioningBitcoin ? "Provisioning Bitcoin Vault…" : "Create Sovereign Bitcoin Wallet")
+                                .font(.subheadline.weight(.semibold))
+                        }
                     }
                     .buttonStyle(SaltProminentButtonStyle(appColor: appearance.currentAppColor, horizontalPadding: 20, verticalPadding: 10))
+                    .disabled(isProvisioningBitcoin)
 
                     if let statusMsg = btcError ?? btcService.statusMessage {
                         Text(statusMsg)
@@ -285,6 +294,22 @@ struct ReceiveDetentSheet: View {
                 onCopy: { copyAddress(activeAddress) },
                 onBluetoothReceive: { showBluetoothTransferSheet = true }
             )
+        }
+    }
+
+    private func provisionOrLoadBitcoinWallet() async {
+        guard !isProvisioningBitcoin else { return }
+        isProvisioningBitcoin = true
+        btcError = nil
+        defer { isProvisioningBitcoin = false }
+
+        do {
+            try await btcService.createOrLoadSovereignWallet()
+            if btcService.currentReceiveAddress.isEmpty {
+                btcError = btcService.statusMessage
+            }
+        } catch {
+            btcError = error.localizedDescription
         }
     }
 

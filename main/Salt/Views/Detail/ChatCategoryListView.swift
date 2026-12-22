@@ -57,14 +57,20 @@ struct ChatCategoryListView: View {
     @State private var navigateToDetail = CommandLine.arguments.contains("-openChatDetail")
     @State private var selectedThreadID: UUID?
     @State private var defaultDetailThread: ChatThread = ChatThread.sampleThread(contactName: "Contact Name", unreadCount: 3)
+    private let onClose: (() -> Void)?
     
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
     @Environment(\.managedObjectContext) private var viewContext
     @Environment(\.dismiss) private var dismiss
     
-    init(category: ChatCategory, threads: Binding<[ChatThread]>? = nil) {
+    init(
+        category: ChatCategory,
+        threads: Binding<[ChatThread]>? = nil,
+        onClose: (() -> Void)? = nil
+    ) {
         self.category = category
+        self.onClose = onClose
         if let threads {
             self._threads = threads
         } else {
@@ -212,9 +218,13 @@ struct ChatCategoryListView: View {
             }
         }
         .toolbar {
-            ToolbarItem(placement: .navigationBarLeading) {
+            ToolbarItem(placement: .topBarLeading) {
                 Button {
-                    dismiss()
+                    if let onClose {
+                        onClose()
+                    } else {
+                        dismiss()
+                    }
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold, design: appearance.getAppFont()))
@@ -222,7 +232,7 @@ struct ChatCategoryListView: View {
                 }
             }
             
-            ToolbarItem(placement: .navigationBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showNewChatSheet.toggle()
                 } label: {

@@ -27,6 +27,7 @@ final class SaltAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         let tokenHex = deviceToken.map { String(format: "%02x", $0) }.joined()
         Task {
             await SaltBackendClient.shared.registerAPNsToken(tokenHex)
+            await SaltMeshCoordinator.shared.registerAPNsTokenIfAuthorized(tokenHex)
         }
     }
 
@@ -49,6 +50,17 @@ final class SaltAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
                 userInfo: payload
             )
             completionHandler(.newData)
+            return
+        }
+
+        let isBlindWake = (userInfo["orchard_wake_kind"] as? String) == "dm" ||
+            ((userInfo["wake"] as? [AnyHashable: Any])?["kind"] as? String) == "encrypted_message"
+        if isBlindWake {
+            let wakeSnapshot: [String: String] = ["orchard_wake_kind": "dm"]
+            Task { @MainActor in
+                let handled = await SaltMeshCoordinator.shared.handleRemoteNotification(wakeSnapshot)
+                completionHandler(handled ? .newData : .noData)
+            }
         } else {
             completionHandler(.noData)
         }
@@ -66,8 +78,6 @@ struct SaltApp: App {
     @StateObject private var transcodeManager = MediaTranscodeManager()
     let persistenceController = PersistenceController.shared
 
-<<<<<<< Updated upstream
-=======
     init() {
         SaltTipCoordinator.shared.configureTipKit()
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
@@ -75,7 +85,6 @@ struct SaltApp: App {
         }
     }
 
->>>>>>> Stashed changes
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -107,6 +116,12 @@ struct SaltApp: App {
     }
 
     private func handleIncomingURL(_ url: URL) {
+        if url.scheme?.lowercased() == "salt", url.host?.lowercased() == "plaid-callback" {
+            Task { @MainActor in
+                await PlaidPortfolioService.shared.handlePlaidCallbackURL(url)
+            }
+            return
+        }
         if let payCardPayload = MultiAddressNFCCardCodec.decodeUniversalLink(url) {
             NotificationCenter.default.post(name: .saltTapToPayCardLink, object: payCardPayload)
             return

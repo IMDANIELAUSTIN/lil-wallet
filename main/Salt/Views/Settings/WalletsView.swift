@@ -12,7 +12,7 @@ struct WalletsView: View {
     @Environment(\.managedObjectContext) private var viewContext
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.name, ascending: true)],
-        animation: .default)
+        animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
     @AppStorage("currentWalletAddress") private var currentWalletAddress: String = ""
     @EnvironmentObject var wallet: Wallet

@@ -4,10 +4,17 @@ xcuserdata/
 *.xcuserstate
 DerivedData/
 build/
+.swiftpm/
 
-# Local native build caches & compiled binary frameworks (rebuild via Scripts/)
+# Backend dependencies, local Wrangler state, and release staging
+node_modules/
+.wrangler/
+backend/.dev.vars
+dist/
+
+# Local native build caches & non-LFS binary frameworks (rebuild via Scripts/)
+# Note: LocalPackages/SaltFFmpeg/*.xcframework/ binaries are tracked via Git LFS (.gitattributes)
 .build-cache/
-LocalPackages/SaltFFmpeg/*.xcframework/
 LocalPackages/SaltAVM/*.xcframework/
 
 # Proprietary Dolby DAA SDK drop-in binaries & headers (never commit licensed artifacts)

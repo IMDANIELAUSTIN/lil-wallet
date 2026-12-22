@@ -384,14 +384,14 @@ struct FullscreenVideoPlayerView: View {
 
     private func toggleControls() {
         hideTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(OrchardMotion.snappy) {
             showControls.toggle()
         }
         if showControls {
             hideTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(4))
                 guard !Task.isCancelled else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(OrchardMotion.snappy) {
                     showControls = false
                 }
             }

@@ -44,13 +44,28 @@
 			</array>
 		</dict>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.astndsgn.salt</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>salt</string>
+			</array>
+		</dict>
+	</array>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_orchardmesh._tcp</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
-		<string>nearby-interaction</string>
 		<string>bluetooth-central</string>
-		<string>location</string>
-		<string>external-accessory</string>
+		<string>bluetooth-peripheral</string>
 		<string>remote-notification</string>
 	</array>
 	<key>UIFileSharingEnabled</key>
@@ -235,7 +250,7 @@
 				<string>public.audio</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Dolby AC-4 Audio</string>
+			<string>AC-4 Audio</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.salt.media.ac4</string>
 			<key>UTTypeTagSpecification</key>
@@ -256,7 +271,7 @@
 				<string>public.audio</string>
 			</array>
 			<key>UTTypeDescription</key>
-			<string>Dolby Digital Plus (E-AC-3)</string>
+			<string>Enhanced AC-3 Audio</string>
 			<key>UTTypeIdentifier</key>
 			<string>com.salt.media.eac3</string>
 			<key>UTTypeTagSpecification</key>

@@ -89,6 +89,7 @@ final class EthereumWalletService {
 
     var selectedChain: EthereumChainNetwork = .sepolia
     var sovereignAddress: String?
+    var unifiedDerivationPath: String?
     var statusMessage: String?
 
     private static let keyFileName = "salt_eth_sovereign.sealed.bin"
@@ -107,9 +108,7 @@ final class EthereumWalletService {
     }
 
     private func storageURL() -> URL {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SaltVault", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = SaltSecretHygiene.ensureExcludedFromBackupDirectory()
         return dir.appendingPathComponent(Self.keyFileName)
     }
 

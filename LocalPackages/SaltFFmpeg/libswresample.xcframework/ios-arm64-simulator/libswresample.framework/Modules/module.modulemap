@@ -1,0 +1,4 @@
+framework module libswresample {
+  umbrella header "swresample.h"
+  export *
+}

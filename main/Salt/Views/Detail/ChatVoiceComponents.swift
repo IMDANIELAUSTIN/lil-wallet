@@ -243,7 +243,7 @@ public struct VoiceMemoPlayerView: View {
                     .offset(x: isPlaying ? 0 : 1)
             }
             .scaleEffect(isPlaying ? 1.06 : 1.0)
-            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: isPlaying)
+            .animation(OrchardMotion.snappy, value: isPlaying)
         }
         .buttonStyle(.plain)
     }
@@ -358,12 +358,23 @@ public struct VoiceMemoPlayerView: View {
             player.pause()
             isPlaying = false
         } else {
-            try? AVAudioSession.sharedInstance().setCategory(.playback)
-            try? AVAudioSession.sharedInstance().setActive(true)
-            player.enableRate = true
-            player.rate = Float(playbackSpeed)
-            player.play()
-            isPlaying = true
+            Task { @MainActor in
+                let activated = await Task.detached {
+                    let audioSession = AVAudioSession.sharedInstance()
+                    do {
+                        try audioSession.setCategory(.playback)
+                        try audioSession.setActive(true)
+                        return true
+                    } catch {
+                        return false
+                    }
+                }.value
+                guard activated else { return }
+                player.enableRate = true
+                player.rate = Float(playbackSpeed)
+                player.play()
+                isPlaying = true
+            }
         }
     }
 

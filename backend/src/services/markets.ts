@@ -33,7 +33,10 @@ const KNOWN_ASSETS: Record<
   AAPL: { name: "Apple Inc.", exchange: "NASDAQ", assetClass: "stock" },
   NVDA: { name: "NVIDIA Corp.", exchange: "NASDAQ", assetClass: "stock" },
   SPY: { name: "SPDR S&P 500 ETF", exchange: "NYSE Arca", assetClass: "stock" },
-  QQQ: { name: "Invesco QQQ Trust", exchange: "NASDAQ", assetClass: "stock" }
+  QQQ: { name: "Invesco QQQ Trust", exchange: "NASDAQ", assetClass: "stock" },
+  SGOV: { name: "iShares 0-3 Month Treasury Bond ETF", exchange: "NYSE Arca", assetClass: "stock" },
+  BND: { name: "Vanguard Total Bond Market ETF", exchange: "NASDAQ", assetClass: "stock" },
+  VTI: { name: "Vanguard Total Stock Market ETF", exchange: "NYSE Arca", assetClass: "stock" }
 };
 
 function cacheTtlSeconds(range: MarketRange): number {

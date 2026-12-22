@@ -259,7 +259,7 @@ public struct ChatMediaViewer: View {
                 .opacity(backdropOpacity)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    withAnimation(OrchardMotion.snappy) {
                         showsChrome.toggle()
                     }
                 }
@@ -357,7 +357,7 @@ public struct ChatMediaViewer: View {
                 } else if abs(dy) > Self.dismissThreshold {
                     close()
                 } else {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    withAnimation(OrchardMotion.snappy) {
                         dragOffset = .zero
                     }
                 }
@@ -365,7 +365,7 @@ public struct ChatMediaViewer: View {
     }
 
     private func close() {
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+        withAnimation(OrchardMotion.snappy) {
             onClose()
         }
     }

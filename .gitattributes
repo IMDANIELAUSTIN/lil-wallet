@@ -1,0 +1,12 @@
+# Git LFS tracking for compiled iOS FFmpeg XCFramework Mach-O binaries
+LocalPackages/SaltFFmpeg/ffmpegkit.xcframework/*/ffmpegkit.framework/ffmpegkit filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libavcodec.xcframework/*/libavcodec.framework/libavcodec filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libavdevice.xcframework/*/libavdevice.framework/libavdevice filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libavfilter.xcframework/*/libavfilter.framework/libavfilter filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libavformat.xcframework/*/libavformat.framework/libavformat filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libavutil.xcframework/*/libavutil.framework/libavutil filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libswresample.xcframework/*/libswresample.framework/libswresample filter=lfs diff=lfs merge=lfs -text
+LocalPackages/SaltFFmpeg/libswscale.xcframework/*/libswscale.framework/libswscale filter=lfs diff=lfs merge=lfs -text
+
+# Exclude compiled XCFrameworks from `git archive` source compliance bundles
+LocalPackages/SaltFFmpeg/*.xcframework export-ignore

@@ -32,14 +32,14 @@ struct CryptoListItem: View {
                         .font(.system(.callout, design: appFont))
                         .foregroundStyle(.secondary)
                         .contentTransition(.numericText(value: token.price?.relative_change ?? 0))
-                        .animation(.default, value: token.price?.relative_change ?? 0)
+                        .animation(OrchardMotion.snappy, value: token.price?.relative_change ?? 0)
                 }
                 
                 Text("\(wallet.formatCurrency(value: token.value()))")
                     .font(.system(.body, design: appFont))
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText(value: token.value()))
-                    .animation(.default, value: token.value())
+                    .animation(OrchardMotion.snappy, value: token.value())
             }
             
             Image(systemName: "chevron.right")

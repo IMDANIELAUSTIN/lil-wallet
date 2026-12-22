@@ -21,7 +21,7 @@ struct PlayerContainerConfig {
     var attachExpandedPlayer: Bool = false
     var expandPlayer: Bool = false
     var dragOffset: CGFloat = 0
-    var animation: Animation = .interpolatingSpring(duration: 0.34, bounce: 0, initialVelocity: 0)
+    var animation: Animation = OrchardMotion.snappy
 
     mutating func ensureAnchorRect(defaultAnchorSize: CGSize?) {
         if minimisedPlayerRect == .zero, let screenSize = defaultAnchorSize {

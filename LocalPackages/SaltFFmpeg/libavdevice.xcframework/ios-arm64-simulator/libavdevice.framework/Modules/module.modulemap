@@ -1,0 +1,4 @@
+framework module libavdevice {
+  umbrella header "avdevice.h"
+  export *
+}

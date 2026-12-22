@@ -26,17 +26,16 @@ struct SettingsView: View {
     @State private var iconManager = AppIconManager.shared
     @FetchRequest(
         sortDescriptors: [NSSortDescriptor(keyPath: \WalletAddress.createdAt, ascending: true)],
-        animation: .default)
+        animation: OrchardMotion.snappy)
     private var wallets: FetchedResults<WalletAddress>
     @State private var showAddWalletSheet = CommandLine.arguments.contains("-openAddWalletSheet")
+    @State private var showBitcoinVaultSheet = false
     @State private var walletToDelete: WalletAddress?
     @State private var showDeleteWalletAlert = CommandLine.arguments.contains("-openDeleteWalletAlert")
     @State private var showingSupportCenterSheet = false
     @State private var showingAcknowledgementsSheet = false
     @State private var showingPrivacyPolicySheet = false
     @State private var showingTermsSheet = false
-<<<<<<< Updated upstream
-=======
     @State private var experienceModeStore = SaltExperienceModeStore.shared
     @State private var academyStore = SaltAcademyStore.shared
     @State private var paperService = UBIPaperTradingService.shared
@@ -49,7 +48,6 @@ struct SettingsView: View {
     @State private var cashuService = CashuWalletService.shared
     @State private var manualRedeemStatus: String?
     @AppStorage("salt.onboarding.completed.v1") private var onboardingCompleted = false
->>>>>>> Stashed changes
 
     private var appVersionDisplay: String {
         let info = Bundle.main.infoDictionary
@@ -63,6 +61,92 @@ struct SettingsView: View {
         
         NavigationStack {
             Form {
+                Section {
+                    Picker("Mode", selection: Binding(
+                        get: { experienceModeStore.mode },
+                        set: { experienceModeStore.setMode($0) }
+                    )) {
+                        ForEach(SaltExperienceMode.allCases) { option in
+                            Text(option.displayName).tag(option)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .font(.system(.body, design: appFont))
+
+                    if experienceModeStore.mode == .simple {
+                        Button {
+                            showingUBIPaperSheet = true
+                        } label: {
+                            HStack {
+                                Label("UBI Paper Portfolio", systemImage: "graduationcap.fill")
+                                    .font(.system(.body, design: appFont))
+                                Spacer()
+                                Text("Cycle #\(paperService.cycleNumber)")
+                                    .font(.system(.caption, design: .rounded).weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Experience Mode")
+                } footer: {
+                    Text(experienceModeStore.mode.subtitle)
+                }
+
+                Section {
+                    Button {
+                        showingPlaidLinkSheet = true
+                    } label: {
+                        HStack {
+                            Label("Linked Bank & Brokerage Accounts", systemImage: "building.columns.fill")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text(plaidService.accounts.isEmpty ? "Connect" : "\(plaidService.accounts.count) accounts")
+                                .font(.system(.caption, design: appFont))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("Traditional Finance (Plaid)")
+                } footer: {
+                    Text("Securely import checking, savings, and brokerage accounts via Plaid to shape your unified Abstracted Net Worth.")
+                }
+
+                Section {
+                    Button {
+                        showingAcademyHubSheet = true
+                    } label: {
+                        HStack {
+                            Label("Salt Academy & NFT Medals", systemImage: "medal.fill")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text("\(academyStore.availablePoints) pts · \(academyStore.earnedMedals.count) medals")
+                                .font(.system(.caption, design: .rounded).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Button {
+                        Task {
+                            await SaltTipCoordinator.shared.resetAndReplayTour()
+                            showSettingsView = false
+                        }
+                    } label: {
+                        Label("Reset & Replay Guided Tips", systemImage: "sparkles")
+                            .font(.system(.body, design: appFont))
+                    }
+
+                    Button {
+                        onboardingCompleted = false
+                        showSettingsView = false
+                    } label: {
+                        Label("Replay Onboarding", systemImage: "arrow.counterclockwise")
+                            .font(.system(.body, design: appFont))
+                    }
+                } header: {
+                    Text("Education & Guided Tour")
+                }
+
                 Section(content: {
                     if wallets.isEmpty {
                         NavigationLink {
@@ -212,6 +296,20 @@ struct SettingsView: View {
                         .onChange(of: backendBaseURL) { _, newValue in
                             SaltBackendConfig.baseURLString = newValue
                         }
+
+                    NavigationLink {
+                        MeshNetworkSettingsView()
+                            .environmentObject(appearance)
+                    } label: {
+                        HStack {
+                            Label("Mesh & Resilient Networking", systemImage: "dot.radiowaves.left.and.right")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text(SaltMeshCoordinator.shared.participationMode.title)
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } header: {
                     Text("Network & Zero-Secret Relay")
                 } footer: {
@@ -314,6 +412,19 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+
+                    Button {
+                        showBitcoinVaultSheet = true
+                    } label: {
+                        HStack {
+                            Label("Sovereign Bitcoin Vault & Recovery", systemImage: "bitcoinsign.circle.fill")
+                                .font(.system(.body, design: appFont))
+                            Spacer()
+                            Text(BitcoinWalletService.shared.isBDKLinked ? "BDK 3.2.0" : "Not Linked")
+                                .font(.system(.caption, design: appFont).weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 } header: {
                     Text("Post-Quantum Security Posture")
                 }
@@ -329,7 +440,7 @@ struct SettingsView: View {
                             Label("Media Engine & Codecs", systemImage: "cpu")
                                 .font(.system(.body, design: appFont))
                             Spacer()
-                            Text("FFmpeg 9 · Dolby")
+                            Text("AVFoundation · FFmpeg 9")
                                 .font(.system(.caption, design: appFont))
                                 .foregroundStyle(.secondary)
                         }
@@ -403,6 +514,10 @@ struct SettingsView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.visible)
             }
+            .sheet(isPresented: $showBitcoinVaultSheet) {
+                BitcoinVaultDetailSheet()
+                    .environmentObject(appearance)
+            }
             .sheet(isPresented: $showingSupportCenterSheet) {
                 SupportCenterView()
                     .environmentObject(appearance)
@@ -441,6 +556,25 @@ struct SettingsView: View {
                     .tint(appearance.getAppColor())
                     .fontDesign(appFont)
                     .presentationDetents([.large])
+            }
+            .sheet(isPresented: $showingUBIPaperSheet) {
+                UBIPaperTradingSheet()
+                    .environmentObject(appearance)
+                    .tint(appearance.getAppColor())
+                    .fontDesign(appFont)
+            }
+            .sheet(isPresented: $showingPlaidLinkSheet) {
+                PlaidLinkAccountsSheet()
+                    .environmentObject(appearance)
+                    .tint(appearance.getAppColor())
+                    .fontDesign(appFont)
+            }
+            .sheet(isPresented: $showingAcademyHubSheet) {
+                SaltAcademyHubView()
+                    .environmentObject(appearance)
+                    .environmentObject(wallet)
+                    .tint(appearance.getAppColor())
+                    .fontDesign(appFont)
             }
         }
         .tint(appearance.getAppColor())

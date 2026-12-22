@@ -590,7 +590,8 @@ actor MediaProbeService {
             if track.mediaType == .video {
                 let size = (try? await track.load(.naturalSize)) ?? .zero
                 let fps = (try? await track.load(.nominalFrameRate)) ?? 0
-                let hasHDR = track.hasMediaCharacteristic(.containsHDRVideo)
+                let mediaCharacteristics = (try? await track.load(.mediaCharacteristics)) ?? []
+                let hasHDR = mediaCharacteristics.contains(.containsHDRVideo)
                 let formats = (try? await track.load(.formatDescriptions)) ?? []
                 var codec: VideoCodecType = .unknown
                 var hdr: HDRDynamicRange = hasHDR ? .hdr10 : .sdr

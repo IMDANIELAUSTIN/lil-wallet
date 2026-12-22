@@ -1,0 +1,17 @@
+framework module libavutil {
+  umbrella header "avutil.h"
+  export *
+  header "channel_layout.h"
+  header "frame.h"
+  header "samplefmt.h"
+  header "log.h"
+  header "pixfmt.h"
+  header "dict.h"
+  header "dovi_meta.h"
+  header "hwcontext.h"
+  header "hwcontext_videotoolbox.h"
+  header "imgutils.h"
+  header "mastering_display_metadata.h"
+  header "opt.h"
+  header "pixdesc.h"
+}

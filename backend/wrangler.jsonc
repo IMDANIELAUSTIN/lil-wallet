@@ -15,20 +15,20 @@
   "vars": {
     "IOS_BUNDLE_ID": "com.astndsgn.salt",
     "APPLE_TEAM_ID": "RK2U8A9MJV",
-    "APNS_ENVIRONMENT": "sandbox"
+    "APNS_ENVIRONMENT": "production"
   },
   "d1_databases": [
     {
       "binding": "SALT_DB",
       "database_name": "salt-wallet-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "153f606b-aff6-4894-9a66-0b60b29c7b34",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "MARKETS_KV",
-      "id": "00000000000000000000000000000000"
+      "id": "e339e2ec557d421c813932c96f8bcf7a"
     }
   ],
   "durable_objects": {

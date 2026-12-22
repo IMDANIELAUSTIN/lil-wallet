@@ -273,7 +273,7 @@ class Wallet: ObservableObject {
         
         let tokenList = self.applySavedTokenOrder([ethToken, usdcToken, ensToken])
         let total = tokenList.reduce(0.0) { $0 + $1.value() }
-        withAnimation(.default) {
+        withAnimation(OrchardMotion.snappy) {
             self.tokens = tokenList
             self.value = total
         }
