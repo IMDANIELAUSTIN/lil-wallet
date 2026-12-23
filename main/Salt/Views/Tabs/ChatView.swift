@@ -7,6 +7,7 @@
 
 import SwiftUI
 import CoreData
+import Observation
 
 struct PinnedConversation: Identifiable, Hashable {
     let id = UUID()
@@ -17,29 +18,11 @@ struct PinnedConversation: Identifiable, Hashable {
     }
 }
 
-struct ChatView: View {
-    @Binding var activeTab: Int
-    @Binding var isAtRoot: Bool
-    @State private var pinnedConversations: [PinnedConversation] = CommandLine.arguments.contains("-testFavorites") ? PinnedConversation.sampleFavorites : []
-    @Binding private var navigationPath: [ChatCategory]
-    
-    init(
-        activeTab: Binding<Int>,
-        isAtRoot: Binding<Bool> = .constant(true),
-        navigationPath: Binding<[ChatCategory]> = .constant([])
-    ) {
-        self._activeTab = activeTab
-        self._isAtRoot = isAtRoot
-        self._navigationPath = navigationPath
-    }
-    
-    @EnvironmentObject var wallet: Wallet
-    @EnvironmentObject var appearance: Appearance
-    @Environment(\.managedObjectContext) private var viewContext
-    @Environment(\.dismiss) private var dismiss
-    
-    // Shared conversation threads across categories, Favorites, and Archived Messages
-    @State private var threads: [ChatThread] = {
+@Observable
+@MainActor
+final class ChatSessionState {
+    var pinnedConversations: [PinnedConversation] = CommandLine.arguments.contains("-testFavorites") ? PinnedConversation.sampleFavorites : []
+    var threads: [ChatThread] = {
         var list = (0..<4).map { _ in
             ChatThread.sampleThread(contactName: "Contact Name", unreadCount: 3)
         }
@@ -53,20 +36,45 @@ struct ChatView: View {
         }
         return list
     }()
-    @State private var allChatsCount = 0
-    @State private var knownSendersCount = 0
-    @State private var unknownSendersCount = 0
-    @State private var unreadChatsCount = 0
-    @State private var favoriteThread: ChatThread = ChatThread.sampleThread(contactName: "Contact Name", unreadCount: 3)
-    @State private var selectedFavoriteThreadID: UUID?
-    @State private var showFavoriteThread = false
+    var allChatsCount = 0
+    var knownSendersCount = 0
+    var unknownSendersCount = 0
+    var unreadChatsCount = 0
+    var favoriteThread: ChatThread = ChatThread.sampleThread(contactName: "Contact Name", unreadCount: 3)
+    var selectedFavoriteThreadID: UUID?
+    var showFavoriteThread = false
+}
+
+struct ChatView: View {
+    @Binding var activeTab: Int
+    @Binding var isAtRoot: Bool
+    @Bindable var session: ChatSessionState
+    @Binding private var navigationPath: [ChatCategory]
     
+    init(
+        activeTab: Binding<Int>,
+        isAtRoot: Binding<Bool> = .constant(true),
+        session: ChatSessionState = ChatSessionState(),
+        navigationPath: Binding<[ChatCategory]> = .constant([])
+    ) {
+        self._activeTab = activeTab
+        self._isAtRoot = isAtRoot
+        self.session = session
+        self._navigationPath = navigationPath
+    }
+    
+    @EnvironmentObject var wallet: Wallet
+    @EnvironmentObject var appearance: Appearance
+    @Environment(\.managedObjectContext) private var viewContext
+    @Environment(\.dismiss) private var dismiss
+    
+    // Shared conversation threads across categories, Favorites, and Archived Messages
     private var archivedCount: Int {
-        threads.filter { $0.isArchived }.count
+        session.threads.filter { $0.isArchived }.count
     }
     
     private var favoritedThreads: [ChatThread] {
-        threads.filter { $0.isPinned && !$0.isArchived }
+        session.threads.filter { $0.isPinned && !$0.isArchived }
     }
     
     private let columns = [
@@ -76,7 +84,7 @@ struct ChatView: View {
     ]
     
     private var currentlyAtRoot: Bool {
-        navigationPath.isEmpty && !showFavoriteThread
+        navigationPath.isEmpty && !session.showFavoriteThread
     }
     
     var body: some View {
@@ -97,8 +105,8 @@ struct ChatView: View {
                                 LazyVGrid(columns: columns, spacing: 18) {
                                     ForEach(favoritedThreads.prefix(9)) { thread in
                                         Button {
-                                            selectedFavoriteThreadID = thread.id
-                                            showFavoriteThread = true
+                                            session.selectedFavoriteThreadID = thread.id
+                                            session.showFavoriteThread = true
                                         } label: {
                                             VStack(spacing: 8) {
                                                 CheckeredAvatarPlaceholder(size: 74)
@@ -113,13 +121,13 @@ struct ChatView: View {
                                     }
                                 }
                                 .padding(.horizontal, 20)
-                            } else if !pinnedConversations.isEmpty {
+                            } else if !session.pinnedConversations.isEmpty {
                                 LazyVGrid(columns: columns, spacing: 18) {
-                                    ForEach(pinnedConversations.prefix(9)) { conversation in
+                                    ForEach(session.pinnedConversations.prefix(9)) { conversation in
                                         Button {
-                                            selectedFavoriteThreadID = nil
-                                            favoriteThread = ChatThread.sampleThread(contactName: conversation.name, unreadCount: 3)
-                                            showFavoriteThread = true
+                                            session.selectedFavoriteThreadID = nil
+                                            session.favoriteThread = ChatThread.sampleThread(contactName: conversation.name, unreadCount: 3)
+                                            session.showFavoriteThread = true
                                         } label: {
                                             VStack(spacing: 8) {
                                                 CheckeredAvatarPlaceholder(size: 74)
@@ -149,28 +157,28 @@ struct ChatView: View {
                             VStack(spacing: 0) {
                                 chatCategoryRow(
                                     category: .allChats,
-                                    count: allChatsCount
+                                    count: session.allChatsCount
                                 )
                                 
                                 rowDivider
                                 
                                 chatCategoryRow(
                                     category: .knownSenders,
-                                    count: knownSendersCount
+                                    count: session.knownSendersCount
                                 )
                                 
                                 rowDivider
                                 
                                 chatCategoryRow(
                                     category: .unknownSenders,
-                                    count: unknownSendersCount
+                                    count: session.unknownSendersCount
                                 )
                                 
                                 rowDivider
                                 
                                 chatCategoryRow(
                                     category: .unreadChats,
-                                    count: unreadChatsCount
+                                    count: session.unreadChatsCount
                                 )
                             }
                             .background(Color(uiColor: .secondarySystemGroupedBackground))
@@ -196,20 +204,20 @@ struct ChatView: View {
             .navigationDestination(for: ChatCategory.self) { category in
                 ChatCategoryListView(
                     category: category,
-                    threads: $threads
+                    threads: $session.threads
                 )
                     .environmentObject(wallet)
                     .environmentObject(appearance)
                     .environment(\.managedObjectContext, viewContext)
             }
-            .navigationDestination(isPresented: $showFavoriteThread) {
-                if let id = selectedFavoriteThreadID, let index = threads.firstIndex(where: { $0.id == id }) {
-                    ChatDetailView(thread: $threads[index], totalUnreadCount: 3)
+            .navigationDestination(isPresented: $session.showFavoriteThread) {
+                if let id = session.selectedFavoriteThreadID, let index = session.threads.firstIndex(where: { $0.id == id }) {
+                    ChatDetailView(thread: $session.threads[index], totalUnreadCount: 3)
                         .environmentObject(wallet)
                         .environmentObject(appearance)
                         .environment(\.managedObjectContext, viewContext)
                 } else {
-                    ChatDetailView(thread: $favoriteThread, totalUnreadCount: 3)
+                    ChatDetailView(thread: $session.favoriteThread, totalUnreadCount: 3)
                         .environmentObject(wallet)
                         .environmentObject(appearance)
                         .environment(\.managedObjectContext, viewContext)

@@ -558,7 +558,6 @@ struct CoinsView: View {
             .onChange(of: activeTab) { _, newTab in
                 lastWalletTabRaw = newTab.rawValue
         }
-        .toolbarBackgroundVisibility(.hidden, for: .tabBar)
         .tipViewStyle(SaltTipViewStyle(appColor: appearance.currentAppColor, appFont: appearance.getAppFont()))
     }
 
