@@ -8,6 +8,7 @@
 //
 
 import Foundation
+import Observation
 #if canImport(LocalAuthentication)
 import LocalAuthentication
 #endif
@@ -21,6 +22,7 @@ enum SaltAuthAction: String, Sendable {
     case receiveOrClaim
     case bluetoothTransfer
     case recoveryReveal
+    case advancedModeAccess
 
     /// Seed phrase / recovery reveal ALWAYS requires on-device authentication regardless of the
     /// user's transaction convenience toggle.
@@ -66,6 +68,13 @@ enum BiometricSpendAuthorizer {
             return
         }
 
+        try await authenticateDeviceOwner(action: action, reason: reason)
+    }
+
+    /// Always performs device-owner authentication, independent of the transaction preference.
+    @MainActor
+    static func authenticateDeviceOwner(action: SaltAuthAction, reason: String) async throws {
+
         if let override = testAuthOverride {
             try await override(action, reason)
             return
@@ -93,5 +102,62 @@ enum BiometricSpendAuthorizer {
         #else
         throw BiometricAuthError.authenticationUnavailable("LocalAuthentication is unavailable on this platform.")
         #endif
+    }
+}
+
+@MainActor
+@Observable
+final class SaltAdvancedModeAccess {
+    static let shared = SaltAdvancedModeAccess()
+
+    @ObservationIgnored private let preferences: SaltSecurityPreferences
+    private(set) var isAuthenticated = false
+    private(set) var isAuthenticating = false
+    private(set) var lastErrorMessage: String?
+
+    init(preferences: SaltSecurityPreferences = .shared) {
+        self.preferences = preferences
+    }
+
+    func authenticateForModeSwitch() async -> Bool {
+        guard preferences.requireAuthForAdvancedModeAccess else {
+            isAuthenticated = true
+            lastErrorMessage = nil
+            return true
+        }
+        return await authenticate(reason: "Authenticate to open Advanced Mode and access your wallets.")
+    }
+
+    func ensureAdvancedModeAccess() async -> Bool {
+        guard preferences.requireAuthForAdvancedModeAccess else {
+            isAuthenticated = true
+            lastErrorMessage = nil
+            return true
+        }
+        guard !isAuthenticated else { return true }
+        return await authenticate(reason: "Authenticate to access Advanced Mode and your wallets.")
+    }
+
+    func lockForBackground() {
+        guard preferences.requireAuthForAdvancedModeAccess else { return }
+        isAuthenticated = false
+        lastErrorMessage = nil
+    }
+
+    private func authenticate(reason: String) async -> Bool {
+        guard !isAuthenticating else { return false }
+        isAuthenticating = true
+        lastErrorMessage = nil
+        defer { isAuthenticating = false }
+
+        do {
+            try await BiometricSpendAuthorizer.authenticateDeviceOwner(action: .advancedModeAccess, reason: reason)
+            isAuthenticated = true
+            return true
+        } catch {
+            isAuthenticated = false
+            lastErrorMessage = error.localizedDescription
+            return false
+        }
     }
 }

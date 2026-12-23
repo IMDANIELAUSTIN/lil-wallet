@@ -20,6 +20,9 @@ struct ContentView: View {
     @State private var chatSessionState = ChatSessionState()
     @State private var isChatAtRoot = true
     @State private var isChatPresented = CommandLine.arguments.contains("-openChatTab")
+    @State private var experienceModeStore = SaltExperienceModeStore.shared
+    @State private var securityPrefs = SaltSecurityPreferences.shared
+    @State private var advancedModeAccess = SaltAdvancedModeAccess.shared
     @State private var playerConfig = PlayerContainerConfig()
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
@@ -247,7 +250,7 @@ struct ContentView: View {
                     }
                 }
                 }
-                .navigationTitle("")
+                .navigationTitle(experienceModeStore.mode == .simple ? "Simple" : "Advanced")
                 .navigationBarTitleDisplayMode(.inline)
                 .containerBackground(Color(uiColor: .systemGroupedBackground), for: .navigation)
                 .toolbar {
@@ -364,8 +367,12 @@ struct ContentView: View {
         .onChange(of: scenePhase) { _, newPhase in
             switch newPhase {
             case .active:
+                if experienceModeStore.mode == .advanced {
+                    advancedModeAccess.lockForBackground()
+                }
                 Task { await RealtimeStatusCoordinator.shared.reconcileStaleOnForegroundResume() }
             case .background:
+                advancedModeAccess.lockForBackground()
                 RealtimeStatusCoordinator.shared.disconnectSocket()
             default:
                 break
@@ -411,6 +418,31 @@ struct ContentView: View {
                 .tint(appearance.getAppColor())
                 .fontDesign(appearance.getAppFont())
         }
+        .fullScreenCover(isPresented: Binding(
+            get: {
+                (onboardingCompleted || CommandLine.arguments.contains("-skipOnboarding"))
+                    && experienceModeStore.mode == .advanced
+                    && securityPrefs.requireAuthForAdvancedModeAccess
+                    && !advancedModeAccess.isAuthenticated
+            },
+            set: { _ in }
+        )) {
+            AdvancedModeAccessLockView(
+                appearance: appearance,
+                isAuthenticating: advancedModeAccess.isAuthenticating,
+                errorMessage: advancedModeAccess.lastErrorMessage,
+                onUnlock: {
+                    Task { await advancedModeAccess.ensureAdvancedModeAccess() }
+                },
+                onUseSimpleMode: {
+                    experienceModeStore.setMode(.simple)
+                }
+            )
+            .interactiveDismissDisabled()
+            .task {
+                _ = await advancedModeAccess.ensureAdvancedModeAccess()
+            }
+        }
         .task {
             try? await Task.sleep(for: .seconds(3))
             self.timeRemaining = 0
@@ -420,6 +452,59 @@ struct ContentView: View {
     func showLaunchScreen() -> Bool {
         // show launch screen if we're waiting for portfolio/tokens, OR if timer is at 0
         return (wallet.loadingPortfolio || wallet.loadingTokens) && self.timeRemaining > 0
+    }
+}
+
+private struct AdvancedModeAccessLockView: View {
+    let appearance: Appearance
+    let isAuthenticating: Bool
+    let errorMessage: String?
+    let onUnlock: () -> Void
+    let onUseSimpleMode: () -> Void
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: 48, weight: .medium))
+                .foregroundStyle(appearance.getAppColor())
+
+            VStack(spacing: 8) {
+                Text("Advanced Mode locked")
+                    .font(.title2.weight(.bold))
+                Text("Authenticate to access your wallets and connected accounts.")
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            }
+
+            Button(action: onUnlock) {
+                HStack {
+                    if isAuthenticating { ProgressView().tint(.white) }
+                    Text(isAuthenticating ? "Authenticating…" : "Unlock Advanced Mode")
+                }
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(appearance.getAppColor(), in: Capsule())
+            }
+            .disabled(isAuthenticating)
+
+            Button("Use Simple Mode", action: onUseSimpleMode)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(appearance.getAppColor())
+                .disabled(isAuthenticating)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
     }
 }
 

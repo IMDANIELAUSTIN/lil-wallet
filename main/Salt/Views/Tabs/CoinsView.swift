@@ -222,40 +222,7 @@ struct CoinsView: View {
                 )
             }
 
-            if isSimple {
-                Button {
-                    OrchardMotion.HapticStyle.light.fire()
-                    showUBIPaperSheet = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "graduationcap.fill")
-                            .font(.system(size: 10, weight: .semibold))
-                        Text("Simulated UBI · Simple Mode")
-                            .font(.system(.caption, design: appFont).weight(.semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .foregroundStyle(Color.appPrimary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(
-                        (reduceTransparency || colorSchemeContrast == .increased)
-                            ? Color(uiColor: .secondarySystemGroupedBackground)
-                            : Color.primary.opacity(0.055),
-                        in: Capsule()
-                    )
-                    .overlay(
-                        Capsule()
-                            .strokeBorder(
-                                SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                                lineWidth: SaltAccessiblePalette.borderWidth(contrast: colorSchemeContrast)
-                            )
-                    )
-                }
-                .buttonStyle(TactileButtonStyle(isStatic: false, scale: 0.96, haptic: nil))
-                .padding(.top, isBalanceSplit ? 10 : 6)
-            } else if !wallets.isEmpty {
+            if !isSimple && !wallets.isEmpty {
                 Button {
                     OrchardMotion.HapticStyle.light.fire()
                     showStablecoinSheet = true

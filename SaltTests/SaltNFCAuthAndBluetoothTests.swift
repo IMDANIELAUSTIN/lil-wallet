@@ -40,6 +40,53 @@ struct SaltNFCAuthAndBluetoothTests {
         return SaltSecurityPreferences(userDefaults: defaults)
     }
 
+    @Test("Advanced Mode authentication is on by default and is stored independently")
+    func advancedModeAuthenticationPreferenceDefaultsOnAndPersists() {
+        let suiteName = "com.astndsgn.salt.tests.advanced-mode-auth.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let prefs = SaltSecurityPreferences(userDefaults: defaults)
+        #expect(prefs.requireAuthForAdvancedModeAccess)
+
+        prefs.requireAuthForAdvancedModeAccess = false
+        #expect(prefs.requireAuthForAdvancedModeAccess == false)
+
+        let restored = SaltSecurityPreferences(userDefaults: defaults)
+        #expect(restored.requireAuthForAdvancedModeAccess == false)
+    }
+
+    @Test("Simple Mode restores the previous network unless the user selects one")
+    func simpleModeNetworkRestoreAndManualSelection() {
+        let suiteName = "com.astndsgn.salt.tests.experience-mode.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.set(SaltExperienceMode.advanced.rawValue, forKey: SaltExperienceModeStore.defaultsKey)
+        SaltBackendConfig.setNetworkEnvironment(.mainnet, defaults: defaults)
+        let store = SaltExperienceModeStore(defaults: defaults)
+
+        store.setMode(.simple)
+        #expect(SaltBackendConfig.networkEnvironment(defaults: defaults) == .testnet)
+        store.setMode(.advanced)
+        #expect(SaltBackendConfig.networkEnvironment(defaults: defaults) == .mainnet)
+
+        store.setMode(.simple)
+        store.selectNetworkEnvironment(.testnet)
+        #expect(SaltBackendConfig.networkEnvironment(defaults: defaults) == .testnet)
+        store.setMode(.advanced)
+        #expect(SaltBackendConfig.networkEnvironment(defaults: defaults) == .testnet)
+    }
+
+    @Test("Advanced Mode access uses mandatory device authentication")
+    func advancedModeAccessAuthenticationUsesDedicatedAction() async throws {
+        var receivedAction: SaltAuthAction?
+        BiometricSpendAuthorizer.testAuthOverride = { action, _ in receivedAction = action }
+        defer { BiometricSpendAuthorizer.testAuthOverride = nil }
+
+        try await BiometricSpendAuthorizer.authenticateDeviceOwner(
+            action: .advancedModeAccess,
+            reason: "Test Advanced Mode access"
+        )
+        #expect(receivedAction == .advancedModeAccess)
+    }
+
     // MARK: - 1. Self-Locked P2PK Card Local Redemption
 
     @Test("Writing eCash check to Self allows local single-device redemption and prevents replay")

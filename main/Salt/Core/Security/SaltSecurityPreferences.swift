@@ -27,6 +27,7 @@ final class SaltSecurityPreferences {
     static let shared = SaltSecurityPreferences()
 
     static let requireAuthForAllTransactionsKey = "salt.security.requireAuthForAllTransactions.v1"
+    static let requireAuthForAdvancedModeAccessKey = "salt.security.requireAuthForAdvancedModeAccess.v1"
     static let autoRedeemECashWhenOnlineKey = "salt.cashu.autoRedeemWhenOnline.v1"
 
     private let defaults: UserDefaults
@@ -36,6 +37,13 @@ final class SaltSecurityPreferences {
     var requireAuthForAllTransactions: Bool {
         didSet {
             defaults.set(requireAuthForAllTransactions, forKey: Self.requireAuthForAllTransactionsKey)
+        }
+    }
+
+    /// Default ON: protect live wallets and connected accounts when Advanced Mode is accessed.
+    var requireAuthForAdvancedModeAccess: Bool {
+        didSet {
+            defaults.set(requireAuthForAdvancedModeAccess, forKey: Self.requireAuthForAdvancedModeAccessKey)
         }
     }
 
@@ -59,6 +67,12 @@ final class SaltSecurityPreferences {
             self.requireAuthForAllTransactions = userDefaults.bool(forKey: Self.requireAuthForAllTransactionsKey)
         } else {
             self.requireAuthForAllTransactions = true
+        }
+
+        if userDefaults.object(forKey: Self.requireAuthForAdvancedModeAccessKey) != nil {
+            self.requireAuthForAdvancedModeAccess = userDefaults.bool(forKey: Self.requireAuthForAdvancedModeAccessKey)
+        } else {
+            self.requireAuthForAdvancedModeAccess = true
         }
 
         if userDefaults.object(forKey: Self.autoRedeemECashWhenOnlineKey) != nil {

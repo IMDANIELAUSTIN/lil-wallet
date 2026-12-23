@@ -53,16 +53,20 @@ enum SaltBackendConfig {
     }
 
     static var networkEnvironment: SaltNetworkEnvironment {
-        get {
-            guard let raw = UserDefaults.standard.string(forKey: networkEnvKey),
-                  let parsed = SaltNetworkEnvironment(rawValue: raw) else {
-                return .testnet // Safe beginner sandbox default
-            }
-            return parsed
+        get { networkEnvironment(defaults: .standard) }
+        set { setNetworkEnvironment(newValue, defaults: .standard) }
+    }
+
+    static func networkEnvironment(defaults: UserDefaults) -> SaltNetworkEnvironment {
+        guard let raw = defaults.string(forKey: networkEnvKey),
+              let parsed = SaltNetworkEnvironment(rawValue: raw) else {
+            return .testnet // Safe beginner sandbox default
         }
-        set {
-            UserDefaults.standard.set(newValue.rawValue, forKey: networkEnvKey)
-        }
+        return parsed
+    }
+
+    static func setNetworkEnvironment(_ environment: SaltNetworkEnvironment, defaults: UserDefaults) {
+        defaults.set(environment.rawValue, forKey: networkEnvKey)
     }
 }
 

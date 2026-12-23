@@ -37,6 +37,9 @@ struct SettingsView: View {
     @State private var showingPrivacyPolicySheet = false
     @State private var showingTermsSheet = false
     @State private var experienceModeStore = SaltExperienceModeStore.shared
+    @State private var advancedModeAccess = SaltAdvancedModeAccess.shared
+    @State private var isChangingExperienceMode = false
+    @State private var modeAuthenticationError: String?
     @State private var academyStore = SaltAcademyStore.shared
     @State private var paperService = UBIPaperTradingService.shared
     @State private var plaidService = PlaidPortfolioService.shared
@@ -64,7 +67,23 @@ struct SettingsView: View {
                 Section {
                     Picker("Mode", selection: Binding(
                         get: { experienceModeStore.mode },
-                        set: { experienceModeStore.setMode($0) }
+                        set: { requestedMode in
+                            guard requestedMode != experienceModeStore.mode, !isChangingExperienceMode else { return }
+                            Task { @MainActor in
+                                isChangingExperienceMode = true
+                                defer { isChangingExperienceMode = false }
+
+                                if requestedMode == .advanced,
+                                   !(await advancedModeAccess.authenticateForModeSwitch()) {
+                                    modeAuthenticationError = advancedModeAccess.lastErrorMessage
+                                    return
+                                }
+
+                                modeAuthenticationError = nil
+                                experienceModeStore.setMode(requestedMode)
+                                networkEnvironment = SaltBackendConfig.networkEnvironment
+                            }
+                        }
                     )) {
                         ForEach(SaltExperienceMode.allCases) { option in
                             Text(option.displayName).tag(option)
@@ -72,6 +91,13 @@ struct SettingsView: View {
                     }
                     .pickerStyle(.segmented)
                     .font(.system(.body, design: appFont))
+                    .disabled(isChangingExperienceMode)
+
+                    if let modeAuthenticationError {
+                        Text(modeAuthenticationError)
+                            .font(.system(.caption, design: appFont))
+                            .foregroundStyle(.red)
+                    }
 
                     if experienceModeStore.mode == .simple {
                         Button {
@@ -81,9 +107,12 @@ struct SettingsView: View {
                                 Label("UBI Paper Portfolio", systemImage: "graduationcap.fill")
                                     .font(.system(.body, design: appFont))
                                 Spacer()
-                                Text("Cycle #\(paperService.cycleNumber)")
+                                Text("Tap to view")
                                     .font(.system(.caption, design: .rounded).weight(.semibold))
                                     .foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
                         }
                     }
@@ -275,18 +304,18 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Network Environment", selection: $networkEnvironment) {
+                    Picker("Network Environment", selection: Binding(
+                        get: { networkEnvironment },
+                        set: { newValue in
+                            networkEnvironment = newValue
+                            experienceModeStore.selectNetworkEnvironment(newValue)
+                        }
+                    )) {
                         ForEach(SaltNetworkEnvironment.allCases) { env in
                             Text(env.displayName).tag(env)
                         }
                     }
                     .font(.system(.body, design: appFont))
-                    .onChange(of: networkEnvironment) { _, newValue in
-                        SaltBackendConfig.networkEnvironment = newValue
-                        BitcoinWalletService.shared.syncWithGlobalEnvironment(newValue)
-                        CashuWalletService.shared.syncWithGlobalEnvironment(newValue)
-                        EthereumWalletService.shared.selectedChain = newValue == .mainnet ? .mainnet : .sepolia
-                    }
 
                     TextField("Backend Relay URL", text: $backendBaseURL)
                         .font(.system(.caption, design: appFont))
@@ -326,6 +355,19 @@ struct SettingsView: View {
                             Label("Require On-Device Authentication", systemImage: "faceid")
                                 .font(.system(.body, design: appFont))
                             Text("Face ID, Touch ID, or device passcode for all sends, exchanges, NFC writes, Bluetooth transfers, and token claims (works offline).")
+                                .font(.system(.caption, design: appFont))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Toggle(isOn: Binding(
+                        get: { securityPrefs.requireAuthForAdvancedModeAccess },
+                        set: { securityPrefs.requireAuthForAdvancedModeAccess = $0 }
+                    )) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Require Authentication for Advanced Mode", systemImage: "lock.shield")
+                                .font(.system(.body, design: appFont))
+                            Text("Authenticate before showing wallets and connected accounts, including after reopening or returning to Salt. Face ID, Touch ID, or device passcode works offline.")
                                 .font(.system(.caption, design: appFont))
                                 .foregroundStyle(.secondary)
                         }

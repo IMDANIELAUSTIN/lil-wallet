@@ -50,11 +50,16 @@ enum SaltExperienceMode: String, CaseIterable, Identifiable, Codable, Sendable {
 final class SaltExperienceModeStore {
     static let shared = SaltExperienceModeStore()
 
-    private static let defaultsKey = "salt.experienceMode.v1"
+    static let defaultsKey = "salt.experienceMode.v1"
+    private static let previousNetworkKey = "salt.experienceMode.previousNetwork.v1"
+    private static let restoresNetworkKey = "salt.experienceMode.restoresNetwork.v1"
+    private static let selectedNetworkForAdvancedKey = "salt.experienceMode.selectedNetworkForAdvanced.v1"
 
+    private let defaults: UserDefaults
     private(set) var mode: SaltExperienceMode
 
     init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         if let raw = defaults.string(forKey: Self.defaultsKey),
            let parsed = SaltExperienceMode(rawValue: raw) {
             self.mode = parsed
@@ -63,14 +68,50 @@ final class SaltExperienceModeStore {
         }
     }
 
-    func setMode(_ newMode: SaltExperienceMode, defaults: UserDefaults = .standard) {
+    func setMode(_ newMode: SaltExperienceMode) {
         guard mode != newMode else { return }
-        mode = newMode
-        defaults.set(newMode.rawValue, forKey: Self.defaultsKey)
 
         if newMode == .simple {
-            // Safeguard: keep underlying on-chain rails on testnet while practicing in Simple Mode.
-            SaltBackendConfig.networkEnvironment = .testnet
+            defaults.set(SaltBackendConfig.networkEnvironment(defaults: defaults).rawValue, forKey: Self.previousNetworkKey)
+            defaults.set(true, forKey: Self.restoresNetworkKey)
+            applyNetworkEnvironment(.testnet)
+        } else {
+            if let selectedRaw = defaults.string(forKey: Self.selectedNetworkForAdvancedKey),
+               let selectedNetwork = SaltNetworkEnvironment(rawValue: selectedRaw) {
+                applyNetworkEnvironment(selectedNetwork)
+            } else if defaults.bool(forKey: Self.restoresNetworkKey),
+                      let raw = defaults.string(forKey: Self.previousNetworkKey),
+                      let previousNetwork = SaltNetworkEnvironment(rawValue: raw) {
+                applyNetworkEnvironment(previousNetwork)
+            }
         }
+
+        defaults.set(newMode.rawValue, forKey: Self.defaultsKey)
+        mode = newMode
+        if newMode == .advanced {
+            defaults.removeObject(forKey: Self.previousNetworkKey)
+            defaults.removeObject(forKey: Self.restoresNetworkKey)
+            defaults.removeObject(forKey: Self.selectedNetworkForAdvancedKey)
+        }
+    }
+
+    /// Applies a user-selected network. A choice made in Simple Mode overrides the
+    /// temporary testnet selection and must carry into Advanced Mode.
+    func selectNetworkEnvironment(_ environment: SaltNetworkEnvironment) {
+        if mode == .simple {
+            defaults.removeObject(forKey: Self.previousNetworkKey)
+            defaults.removeObject(forKey: Self.restoresNetworkKey)
+            defaults.set(environment.rawValue, forKey: Self.selectedNetworkForAdvancedKey)
+            return
+        }
+        applyNetworkEnvironment(environment)
+    }
+
+    private func applyNetworkEnvironment(_ environment: SaltNetworkEnvironment) {
+        SaltBackendConfig.setNetworkEnvironment(environment, defaults: defaults)
+        guard defaults === UserDefaults.standard else { return }
+        BitcoinWalletService.shared.syncWithGlobalEnvironment(environment)
+        CashuWalletService.shared.syncWithGlobalEnvironment(environment)
+        EthereumWalletService.shared.selectedChain = environment == .mainnet ? .mainnet : .sepolia
     }
 }
