@@ -17,9 +17,9 @@ struct ContentView: View {
     @State private var showSettingsView = CommandLine.arguments.contains("-openSettings")
     @State private var showNewChatSheet = false
     @State private var chatNavigationPath: [ChatCategory] = []
-    @State private var chatPanel = EdgeRevealStore(
-        isPresented: CommandLine.arguments.contains("-openChatTab")
-    )
+    @State private var chatSessionState = ChatSessionState()
+    @State private var isChatAtRoot = true
+    @State private var isChatPresented = CommandLine.arguments.contains("-openChatTab")
     @State private var playerConfig = PlayerContainerConfig()
     @EnvironmentObject var wallet: Wallet
     @EnvironmentObject var appearance: Appearance
@@ -36,7 +36,7 @@ struct ContentView: View {
     @State private var tipCoordinator = SaltTipCoordinator.shared
     
     private func presentChats() {
-        chatPanel.present()
+        isChatPresented = true
     }
 
     private var homeContent: some View {
@@ -44,19 +44,49 @@ struct ContentView: View {
             .environmentObject(wallet)
             .environmentObject(mediaPlayer)
             .environment(\.managedObjectContext, viewContext)
-            .edgeRevealPanel(
-                store: chatPanel,
-                configuration: .fullScreenNavigation
-            ) {
-                ChatView(
-                    activeTab: .constant(0),
-                    navigationPath: $chatNavigationPath
-                )
-                    .environmentObject(wallet)
-                    .environmentObject(appearance)
-                    .environmentObject(mediaPlayer)
-                    .environment(\.managedObjectContext, viewContext)
-            }
+    }
+
+    private var chatDestination: some View {
+        NavigationStack(path: $chatNavigationPath) {
+            ChatView(
+                activeTab: $activeTab,
+                isAtRoot: $isChatAtRoot,
+                session: chatSessionState,
+                navigationPath: $chatNavigationPath
+            )
+                .environmentObject(wallet)
+                .environmentObject(appearance)
+                .environmentObject(mediaPlayer)
+                .environment(\.managedObjectContext, viewContext)
+                .navigationTitle("Chats")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    if isChatAtRoot {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button {
+                                isChatPresented = false
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.headline)
+                            }
+                            .accessibilityLabel("Back to Home")
+                            .accessibilityHint("Returns to the Home view.")
+                        }
+
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button {
+                                showNewChatSheet = true
+                            } label: {
+                                Image(systemName: "square.and.pencil")
+                                    .font(.headline)
+                            }
+                            .accessibilityLabel("New Message")
+                        }
+                    }
+                }
+        }
+        .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
+        .containerBackground(Color(uiColor: .systemGroupedBackground), for: .navigation)
     }
 
     private func currentWindowSize() -> CGSize {
@@ -95,6 +125,9 @@ struct ContentView: View {
     
     var body: some View {
         ZStack {
+            Color(uiColor: .systemGroupedBackground)
+                .ignoresSafeArea()
+
             if showLaunchScreen() {
                 // loading view
                 VStack {
@@ -111,7 +144,7 @@ struct ContentView: View {
                 SaltOnboardingView()
                     .environmentObject(appearance)
             } else {
-                NavigationStack(path: $chatNavigationPath) {
+                NavigationStack {
                 Group {
                     if #available(iOS 27.0, *) {
                     TabView(selection: $activeTab) {
@@ -214,66 +247,51 @@ struct ContentView: View {
                     }
                 }
                 }
-                .background(Color(uiColor: .systemGroupedBackground), ignoresSafeAreaEdges: [])
-                .navigationTitle(chatPanel.isPresented ? "Chats" : "")
+                .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
                 .containerBackground(Color(uiColor: .systemGroupedBackground), for: .navigation)
-                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
                 .toolbar {
-                    if chatNavigationPath.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button {
-                                withAnimation(OrchardMotion.snappy) {
-                                    chatPanel.toggle()
-                                }
-                            } label: {
-                                Image(systemName: chatPanel.isPresented ? "chevron.left" : "message")
-                                    .font(.headline)
-                                    .contentTransition(.symbolEffect(.replace))
-                            }
-                            .accessibilityLabel(chatPanel.isPresented ? "Back to Home" : "Chats")
-                            .accessibilityHint(
-                                chatPanel.isPresented
-                                    ? "Returns to the Home view."
-                                    : "Opens the main Chats view."
-                            )
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            presentChats()
+                        } label: {
+                            Image(systemName: "message")
+                                .font(.headline)
                         }
+                        .accessibilityLabel("Chats")
+                        .accessibilityHint("Opens the main Chats view.")
+                    }
 
-                        if !chatPanel.isPresented {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button {
-                                    showActivityView.toggle()
-                                } label: {
-                                    Image(systemName: "text.page")
-                                        .font(.headline)
-                                }
-                                .accessibilityLabel("Activity")
-                            }
-
-                            if #available(iOS 26.0, *) {
-                                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                            }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showActivityView.toggle()
+                        } label: {
+                            Image(systemName: "text.page")
+                                .font(.headline)
                         }
+                        .accessibilityLabel("Activity")
+                    }
 
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button {
-                                if chatPanel.isPresented {
-                                    showNewChatSheet.toggle()
-                                } else {
-                                    showSettingsView.toggle()
-                                }
-                            } label: {
-                                Image(systemName: chatPanel.isPresented ? "square.and.pencil" : "gear")
-                                    .font(.headline)
-                                    .contentTransition(.symbolEffect(.replace))
-                            }
-                            .accessibilityLabel(chatPanel.isPresented ? "New Message" : "Settings")
+                    if #available(iOS 26.0, *) {
+                        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    }
+
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showSettingsView.toggle()
+                        } label: {
+                            Image(systemName: "gear")
+                                .font(.headline)
                         }
+                        .accessibilityLabel("Settings")
                     }
                 }
                 }
+                .fullScreenCover(isPresented: $isChatPresented) {
+                    chatDestination
+                }
+                }
             }
-        }
         .fontDesign(appearance.getAppFont())
         .animation(OrchardMotion.snappy, value: showLaunchScreen())
         .onChange(of: activeTab) { oldValue, newValue in
