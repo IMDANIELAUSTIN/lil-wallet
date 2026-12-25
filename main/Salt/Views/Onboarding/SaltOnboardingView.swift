@@ -2,8 +2,10 @@
 //  SaltOnboardingView.swift
 //  Salt
 //
-//  Concise, modern 5-page onboarding educating newcomers on the Evolution of Money,
-//  Bitcoin, Stablecoins & Cashu eCash, Ethereum, and Simple vs. Advanced Mode.
+//  7-screen swipe-interpolated onboarding introducing Salt's origin (sal / salarium),
+//  Traditional Financial Tools (Banking, Treasuries, Stocks & ETFs), Digital Financial
+//  Tools (Bitcoin, Stablecoins, Cashu eCash, NFC & Deeds), Offline-Ready Security,
+//  and Simple vs. Advanced Mode.
 //
 
 import SwiftUI
@@ -14,379 +16,159 @@ struct SaltOnboardingView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var currentPage = 0
+    @State private var scrolledPageID: Int? = 0
+    @State private var scrollProgress: CGFloat = 0
     @State private var selectedMode: SaltExperienceMode = .simple
     @State private var securityPrefs = SaltSecurityPreferences.shared
 
-    private let totalPages = 6
+    private var activeStepIndex: Int {
+        if let id = scrolledPageID {
+            return min(max(id, 0), SaltOnboardingStep.totalSteps - 1)
+        }
+        return min(max(Int(scrollProgress.rounded()), 0), SaltOnboardingStep.totalSteps - 1)
+    }
 
     var body: some View {
         let appFont = appearance.getAppFont()
-        let appColor = appearance.currentAppColor
+        let backdropRGB = OnboardingInterpolationEngine.backdropRGB(
+            at: scrollProgress,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+        let accentRGB = OnboardingInterpolationEngine.accentRGB(
+            at: scrollProgress,
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+        let primaryInkRGB = OnboardingInterpolationEngine.primaryInkRGB(
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
+        let secondaryInkRGB = OnboardingInterpolationEngine.secondaryInkRGB(
+            scheme: colorScheme,
+            contrast: colorSchemeContrast
+        )
 
-        ZStack {
-            Color(uiColor: .systemGroupedBackground)
-                .ignoresSafeArea()
+        GeometryReader { proxy in
+            let stageDiameter = OnboardingInterpolationEngine.stageDiameter(
+                at: scrollProgress,
+                viewportHeight: proxy.size.height
+            )
+            let modeBias: Double = selectedMode == .simple ? -1.0 : 1.0
 
-            VStack(spacing: 0) {
-                topProgressBar(appFont: appFont, appColor: appColor)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 12)
+            ZStack {
+                backdropRGB.color
+                    .ignoresSafeArea()
 
-                TabView(selection: $currentPage) {
-                    onboardingCard(
+                VStack(spacing: 0) {
+                    OnboardingTopChromeView(
+                        activeStepIndex: activeStepIndex,
+                        totalSteps: SaltOnboardingStep.totalSteps,
                         appFont: appFont,
-                        symbol: "sailboat.fill",
-                        accentColor: .blue,
-                        kicker: "Welcome to Salt",
-                        title: "Money Built on Real Utility",
-                        body: "From ancient salt allowances ('salarium') to US Treasury dollars and open digital ledgers, lasting value comes from usefulness—not get-rich-quick hype.",
-                        highlights: [
-                            ("books.vertical.fill", "Free Salt Academy", "Learn at your own pace and earn Salt Points & NFT Medals."),
-                            ("graduationcap.fill", "Zero-Risk Practice", "Start with simulated Universal Basic Income before risking real funds.")
-                        ]
+                        primaryInk: primaryInkRGB.color,
+                        secondaryInk: secondaryInkRGB.color,
+                        accentColor: accentRGB.color,
+                        onBack: stepBack,
+                        onSkip: finishOnboarding
                     )
-                    .tag(0)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
 
-                    onboardingCard(
+                    ZStack(alignment: .top) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 0) {
+                                ForEach(SaltOnboardingStep.allCases) { step in
+                                    let stepStageHeight = OnboardingInterpolationEngine.stageDiameter(
+                                        at: CGFloat(step.rawValue),
+                                        viewportHeight: proxy.size.height
+                                    ) + 34
+
+                                    OnboardingPageContainer(
+                                        step: step,
+                                        topStageClearance: stepStageHeight,
+                                        appFont: appFont,
+                                        scheme: colorScheme,
+                                        contrast: colorSchemeContrast,
+                                        reduceMotion: reduceMotion,
+                                        securityPrefs: securityPrefs,
+                                        selectedMode: $selectedMode
+                                    )
+                                    .containerRelativeFrame(.horizontal)
+                                    .id(step.rawValue)
+                                }
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .scrollTargetBehavior(.paging)
+                        .scrollPosition(id: $scrolledPageID)
+                        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                            let pageWidth = geometry.containerSize.width
+                            guard pageWidth > 1 else { return 0 }
+                            let raw = (geometry.contentOffset.x + geometry.contentInsets.leading) / pageWidth
+                            return OnboardingInterpolationEngine.clampedProgress(raw)
+                        } action: { _, newProgress in
+                            scrollProgress = newProgress
+                        }
+
+                        SaltOnboardingIllustrationStage(
+                            progress: scrollProgress,
+                            selectedMode: selectedMode,
+                            modeBias: modeBias,
+                            scheme: colorScheme,
+                            contrast: colorSchemeContrast,
+                            reduceMotion: reduceMotion,
+                            stageDiameter: stageDiameter
+                        )
+                        .animation(
+                            reduceMotion ? .easeInOut(duration: 0.16) : .spring(duration: 0.38, bounce: 0.14),
+                            value: modeBias
+                        )
+                        .allowsHitTesting(false)
+                    }
+
+                    OnboardingBottomProgressActionView(
+                        progress: scrollProgress,
+                        activeStepIndex: activeStepIndex,
                         appFont: appFont,
-                        symbol: "bitcoinsign.circle.fill",
-                        accentColor: .orange,
-                        kicker: "Digital Sound Money",
-                        title: "Bitcoin",
-                        body: "A decentralized monetary network with a fixed 21 million cap, divisible into 100 million satoshis ('sats') for borderless, verifiable settlement.",
-                        highlights: [
-                            ("lock.shield.fill", "Hardware Custody", "Your keys live in Apple Secure Enclave—never on a server."),
-                            ("calendar", "Steady Utility", "Designed for patient long-term saving, not short-term gambling.")
-                        ]
+                        scheme: colorScheme,
+                        contrast: colorSchemeContrast,
+                        reduceMotion: reduceMotion,
+                        accentRGB: accentRGB,
+                        primaryInkRGB: primaryInkRGB,
+                        onAdvance: stepForward,
+                        onFinish: finishOnboarding
                     )
-                    .tag(1)
-
-                    onboardingCard(
-                        appFont: appFont,
-                        symbol: "dollarsign.arrow.circlepath",
-                        accentColor: .green,
-                        kicker: "Everyday Digital Dollars & Cash",
-                        title: "Stablecoins & Cashu eCash",
-                        body: "Regulated 1:1 digital dollars (USDC & EURC) move with zero gas fees, while Cashu eCash gives you instant, private digital pocket cash—even over NFC.",
-                        highlights: [
-                            ("fuelpump.slash.fill", "0-Gas Unified USDC", "Spend and bridge dollars across chains without managing gas tokens."),
-                            ("wave.3.right.circle.fill", "NTAG215 Money Orders", "Write P2PK-locked eCash checks onto physical NFC cards.")
-                        ]
-                    )
-                    .tag(2)
-
-                    onboardingCard(
-                        appFont: appFont,
-                        symbol: "square.stack.3d.up.fill",
-                        accentColor: .indigo,
-                        kicker: "Programmable Ownership",
-                        title: "Ethereum & Digital Deeds",
-                        body: "A programmable public ledger powering smart-contract tokens, playable digital media, and verifiable Salt Academy NFT Medals.",
-                        highlights: [
-                            ("medal.fill", "Earned NFT Medals", "Redeem free lesson points for verifiable Gallery collectibles."),
-                            ("globe", "Interoperable Rails", "Connects seamlessly with traditional finance and stablecoins.")
-                        ]
-                    )
-                    .tag(3)
-
-                    securityAndAutoRedemptionPage(appFont: appFont, appColor: appColor)
-                        .tag(4)
-
-                    modeSelectionPage(appFont: appFont, appColor: appColor)
-                        .tag(5)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 8)
+                    .padding(.bottom, max(proxy.safeAreaInsets.bottom > 0 ? 12 : 20, 16))
                 }
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                .animation(reduceMotion ? .easeInOut(duration: 0.18) : OrchardMotion.standard, value: currentPage)
-
-                bottomControls(appFont: appFont, appColor: appColor)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 20)
             }
         }
         .fontDesign(appFont)
-    }
-
-    @ViewBuilder
-    private func topProgressBar(appFont: Font.Design, appColor: AppColor) -> some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                ForEach(0..<totalPages, id: \.self) { index in
-                    Capsule(style: .continuous)
-                        .fill(
-                            index <= currentPage
-                                ? SaltAccessiblePalette.prominentFill(for: appColor, scheme: colorScheme, contrast: colorSchemeContrast)
-                                : Color.primary.opacity(0.12)
-                        )
-                        .frame(height: 5)
-                }
+        .onChange(of: scrolledPageID) { oldValue, newValue in
+            if let oldValue, let newValue, oldValue != newValue {
+                OrchardMotion.HapticStyle.selection.fire()
             }
-
-            Button("Skip") {
-                finishOnboarding()
-            }
-            .font(.system(.subheadline, design: appFont).weight(.semibold))
-            .foregroundStyle(.secondary)
-            .frame(minWidth: 44, minHeight: 36)
         }
     }
 
-    @ViewBuilder
-    private func onboardingCard(
-        appFont: Font.Design,
-        symbol: String,
-        accentColor: AppColor,
-        kicker: String,
-        title: String,
-        body: String,
-        highlights: [(String, String, String)]
-    ) -> some View {
-        let accentInk = SaltAccessiblePalette.accessibleAccentText(
-            for: accentColor,
-            scheme: colorScheme,
-            contrast: colorSchemeContrast
-        )
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Spacer(minLength: 12)
-
-                ZStack {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(accentInk.opacity(0.13))
-                        .frame(width: 72, height: 72)
-                    Image(systemName: symbol)
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(accentInk)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(kicker.uppercased())
-                        .font(.system(.caption, design: appFont).weight(.bold))
-                        .foregroundStyle(accentInk)
-
-                    Text(title)
-                        .font(.system(.largeTitle, design: appFont).weight(.bold))
-                        .foregroundStyle(Color.appPrimary)
-
-                    Text(body)
-                        .font(.system(.body, design: appFont))
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(4)
-                }
-
-                VStack(spacing: 12) {
-                    ForEach(highlights, id: \.1) { item in
-                        HStack(alignment: .top, spacing: 12) {
-                            Image(systemName: item.0)
-                                .font(.title3)
-                                .foregroundStyle(accentInk)
-                                .frame(width: 28)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.1)
-                                    .font(.system(.subheadline, design: appFont).weight(.semibold))
-                                    .foregroundStyle(Color.appPrimary)
-                                Text(item.2)
-                                    .font(.system(.footnote, design: appFont))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
-        }
+    private func stepBack() {
+        let target = max(activeStepIndex - 1, 0)
+        navigate(to: target)
     }
 
-    @ViewBuilder
-    private func securityAndAutoRedemptionPage(appFont: Font.Design, appColor: AppColor) -> some View {
-        let accentInk = SaltAccessiblePalette.accessibleAccentText(
-            for: appColor == .monochrome ? .blue : appColor,
-            scheme: colorScheme,
-            contrast: colorSchemeContrast
-        )
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                Spacer(minLength: 12)
-
-                ZStack {
-                    RoundedRectangle(cornerRadius: 24, style: .continuous)
-                        .fill(accentInk.opacity(0.13))
-                        .frame(width: 72, height: 72)
-                    Image(systemName: "checkmark.shield.fill")
-                        .font(.system(size: 34, weight: .semibold))
-                        .foregroundStyle(accentInk)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("OFFLINE-READY PROTECTION")
-                        .font(.system(.caption, design: appFont).weight(.bold))
-                        .foregroundStyle(accentInk)
-
-                    Text("Security & Auto-Redemption")
-                        .font(.system(.largeTitle, design: appFont).weight(.bold))
-                        .foregroundStyle(Color.appPrimary)
-
-                    Text("Salt protects every digital asset transfer with on-device authentication and keeps your received eCash safe—even without an internet connection.")
-                        .font(.system(.body, design: appFont))
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(4)
-                }
-
-                VStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle(isOn: Binding(
-                            get: { securityPrefs.autoRedeemECashWhenOnline },
-                            set: { securityPrefs.autoRedeemECashWhenOnline = $0 }
-                        )) {
-                            Label("Automatic eCash Redemption", systemImage: "arrow.triangle.2.circlepath.circle.fill")
-                                .font(.system(.subheadline, design: appFont).weight(.semibold))
-                                .foregroundStyle(Color.appPrimary)
-                        }
-                        .tint(SaltAccessiblePalette.prominentFill(for: appColor == .monochrome ? .blue : appColor, scheme: colorScheme, contrast: colorSchemeContrast))
-
-                        Text("Automatically swaps received Cashu eCash tokens into fresh settled satoshis at the issuing mint whenever a data connection is available. While offline, received tokens stay safely encrypted on your device until connectivity returns.")
-                            .font(.system(.footnote, design: appFont))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        Toggle(isOn: Binding(
-                            get: { securityPrefs.requireAuthForAllTransactions },
-                            set: { securityPrefs.requireAuthForAllTransactions = $0 }
-                        )) {
-                            Label("Require On-Device Authentication", systemImage: "faceid")
-                                .font(.system(.subheadline, design: appFont).weight(.semibold))
-                                .foregroundStyle(Color.appPrimary)
-                        }
-                        .tint(SaltAccessiblePalette.prominentFill(for: appColor == .monochrome ? .blue : appColor, scheme: colorScheme, contrast: colorSchemeContrast))
-
-                        Text("Requires Face ID, Touch ID, or device passcode before sending, exchanging, writing NFC cards, transferring over Bluetooth, or claiming tokens. Works 100% offline and can be adjusted anytime in Settings.")
-                            .font(.system(.footnote, design: appFont))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
-        }
+    private func stepForward() {
+        let target = min(activeStepIndex + 1, SaltOnboardingStep.totalSteps - 1)
+        navigate(to: target)
     }
 
-    @ViewBuilder
-    private func modeSelectionPage(appFont: Font.Design, appColor: AppColor) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Spacer(minLength: 12)
-
-                Text("Choose Your Mode")
-                    .font(.system(.largeTitle, design: appFont).weight(.bold))
-                    .foregroundStyle(Color.appPrimary)
-
-                Text("Start in Simple Mode to practice allocating simulated Universal Basic Income, or jump into Advanced Mode for live wallets and Plaid accounts. You can switch anytime in Settings.")
-                    .font(.system(.subheadline, design: appFont))
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(3)
-
-                ForEach(SaltExperienceMode.allCases) { option in
-                    let isSelected = selectedMode == option
-                    let accent = SaltAccessiblePalette.accessibleAccentText(
-                        for: appColor == .monochrome ? .blue : appColor,
-                        scheme: colorScheme,
-                        contrast: colorSchemeContrast
-                    )
-
-                    Button {
-                        OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                            selectedMode = option
-                        }
-                    } label: {
-                        HStack(alignment: .top, spacing: 14) {
-                            Image(systemName: option.symbolName)
-                                .font(.title2)
-                                .foregroundStyle(isSelected ? accent : .secondary)
-                                .frame(width: 32)
-
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 8) {
-                                    Text(option.displayName)
-                                        .font(.system(.headline, design: appFont).weight(.bold))
-                                        .foregroundStyle(Color.appPrimary)
-                                    Text(option.badgeLabel)
-                                        .font(.system(.caption2, design: appFont).weight(.bold))
-                                        .foregroundStyle(accent)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 3)
-                                        .background(accent.opacity(0.12), in: Capsule())
-                                }
-
-                                Text(option.subtitle)
-                                    .font(.system(.footnote, design: appFont))
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.leading)
-                            }
-
-                            Spacer()
-
-                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                                .font(.title3)
-                                .foregroundStyle(isSelected ? accent : Color(uiColor: .tertiaryLabel))
-                        }
-                        .padding(16)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(
-                                    isSelected ? accent : SaltAccessiblePalette.borderColor(scheme: colorScheme, contrast: colorSchemeContrast),
-                                    lineWidth: isSelected ? 2 : 0.75
-                                )
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
-        }
-    }
-
-    @ViewBuilder
-    private func bottomControls(appFont: Font.Design, appColor: AppColor) -> some View {
-        HStack(spacing: 12) {
-            if currentPage > 0 {
-                Button("Back") {
-                    OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                        currentPage -= 1
-                    }
-                }
-                .buttonStyle(SaltSecondaryButtonStyle(appColor: appColor, horizontalPadding: 18, minHeight: 50))
-            }
-
-            Button {
-                if currentPage < totalPages - 1 {
-                    OrchardMotion.perform(.selection, animation: OrchardMotion.snappy) {
-                        currentPage += 1
-                    }
-                } else {
-                    finishOnboarding()
-                }
-            } label: {
-                Text(currentPage < totalPages - 1 ? "Continue" : "Start Exploring (+50 pts)")
-            }
-            .buttonStyle(PrimaryCapsuleButtonStyle(appColor: appColor))
+    private func navigate(to index: Int) {
+        OrchardMotion.HapticStyle.selection.fire()
+        let animation: Animation = reduceMotion
+            ? .easeInOut(duration: 0.2)
+            : .spring(duration: 0.48, bounce: 0.08)
+        withAnimation(animation) {
+            scrolledPageID = index
         }
     }
 
@@ -395,5 +177,573 @@ struct SaltOnboardingView: View {
         SaltExperienceModeStore.shared.setMode(selectedMode)
         _ = SaltAcademyStore.shared.awardMilestone(key: "onboarding.completed", points: 50)
         SaltTipCoordinator.shared.completeOnboardingAndStartTour()
+    }
+}
+
+// MARK: - Top Navigation Chrome
+
+private struct OnboardingTopChromeView: View {
+    let activeStepIndex: Int
+    let totalSteps: Int
+    let appFont: Font.Design
+    let primaryInk: Color
+    let secondaryInk: Color
+    let accentColor: Color
+    let onBack: () -> Void
+    let onSkip: () -> Void
+
+    var body: some View {
+        HStack {
+            if activeStepIndex > 0 {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(primaryInk)
+                        .frame(width: 44, height: 44)
+                        .background(primaryInk.opacity(0.08), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Previous step")
+            } else {
+                Color.clear
+                    .frame(width: 44, height: 44)
+            }
+
+            Spacer()
+
+            Text("\(activeStepIndex + 1) of \(totalSteps)")
+                .font(.system(.caption, design: appFont).weight(.semibold))
+                .foregroundStyle(secondaryInk)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(accentColor.opacity(0.12), in: Capsule(style: .continuous))
+                .accessibilityLabel("Step \(activeStepIndex + 1) of \(totalSteps)")
+
+            Spacer()
+
+            Button("Skip", action: onSkip)
+                .font(.system(.subheadline, design: appFont).weight(.semibold))
+                .foregroundStyle(secondaryInk)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+    }
+}
+
+// MARK: - Page Routing Container
+
+private struct OnboardingPageContainer: View {
+    let step: SaltOnboardingStep
+    let topStageClearance: CGFloat
+    let appFont: Font.Design
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+    let reduceMotion: Bool
+    let securityPrefs: SaltSecurityPreferences
+    @Binding var selectedMode: SaltExperienceMode
+
+    var body: some View {
+        let stepProgress = CGFloat(step.rawValue)
+        let accentRGB = OnboardingInterpolationEngine.accentRGB(
+            at: stepProgress,
+            scheme: scheme,
+            contrast: contrast
+        )
+        let primaryInkRGB = OnboardingInterpolationEngine.primaryInkRGB(
+            scheme: scheme,
+            contrast: contrast
+        )
+        let secondaryInkRGB = OnboardingInterpolationEngine.secondaryInkRGB(
+            scheme: scheme,
+            contrast: contrast
+        )
+        let cardSurfaceRGB = OnboardingInterpolationEngine.cardSurfaceRGB(
+            at: stepProgress,
+            scheme: scheme,
+            contrast: contrast
+        )
+
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(spacing: 0) {
+                Color.clear
+                    .frame(height: topStageClearance)
+
+                switch step {
+                case .salOrigin, .bankingAndTreasuries, .equitiesAndETFs, .bitcoinAndStablecoins, .ecashAndDigitalDeeds:
+                    OnboardingStoryPageView(
+                        step: step,
+                        appFont: appFont,
+                        accentColor: accentRGB.color,
+                        primaryInk: primaryInkRGB.color,
+                        secondaryInk: secondaryInkRGB.color,
+                        pillSurface: cardSurfaceRGB.color,
+                        scheme: scheme,
+                        contrast: contrast
+                    )
+
+                case .securityAndRedemption:
+                    OnboardingSecuritySetupPageView(
+                        step: step,
+                        appFont: appFont,
+                        accentColor: accentRGB.color,
+                        primaryInk: primaryInkRGB.color,
+                        secondaryInk: secondaryInkRGB.color,
+                        cardSurface: cardSurfaceRGB.color,
+                        scheme: scheme,
+                        contrast: contrast,
+                        securityPrefs: securityPrefs
+                    )
+
+                case .experienceMode:
+                    OnboardingModePickerPageView(
+                        step: step,
+                        appFont: appFont,
+                        accentColor: accentRGB.color,
+                        primaryInk: primaryInkRGB.color,
+                        secondaryInk: secondaryInkRGB.color,
+                        cardSurface: cardSurfaceRGB.color,
+                        scheme: scheme,
+                        contrast: contrast,
+                        reduceMotion: reduceMotion,
+                        selectedMode: $selectedMode
+                    )
+                }
+            }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+}
+
+// MARK: - Editorial Story Page (Screens 1-5)
+
+private struct OnboardingStoryPageView: View {
+    let step: SaltOnboardingStep
+    let appFont: Font.Design
+    let accentColor: Color
+    let primaryInk: Color
+    let secondaryInk: Color
+    let pillSurface: Color
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text(step.eyebrow)
+                .font(.system(.caption, design: appFont).weight(.bold))
+                .tracking(1.1)
+                .foregroundStyle(accentColor)
+                .multilineTextAlignment(.center)
+
+            Text(step.title)
+                .font(.system(.title, design: appFont).weight(.bold))
+                .foregroundStyle(primaryInk)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(step.bodyCopy)
+                .font(.system(.body, design: appFont))
+                .foregroundStyle(secondaryInk)
+                .multilineTextAlignment(.center)
+                .lineSpacing(4)
+                .frame(maxWidth: 348)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !step.featurePills.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        ForEach(step.featurePills) { pill in
+                            OnboardingFeaturePillChip(
+                                pill: pill,
+                                appFont: appFont,
+                                accentColor: accentColor,
+                                primaryInk: primaryInk,
+                                surface: pillSurface,
+                                scheme: scheme,
+                                contrast: contrast
+                            )
+                        }
+                    }
+
+                    VStack(spacing: 8) {
+                        ForEach(step.featurePills) { pill in
+                            OnboardingFeaturePillChip(
+                                pill: pill,
+                                appFont: appFont,
+                                accentColor: accentColor,
+                                primaryInk: primaryInk,
+                                surface: pillSurface,
+                                scheme: scheme,
+                                contrast: contrast
+                            )
+                        }
+                    }
+                }
+                .padding(.top, 8)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
+    }
+}
+
+private struct OnboardingFeaturePillChip: View {
+    let pill: OnboardingFeaturePill
+    let appFont: Font.Design
+    let accentColor: Color
+    let primaryInk: Color
+    let surface: Color
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: pill.symbolName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(accentColor)
+
+            Text(pill.title)
+                .font(.system(.footnote, design: appFont).weight(.semibold))
+                .foregroundStyle(primaryInk)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(surface.opacity(scheme == .dark ? 0.92 : 0.88), in: Capsule(style: .continuous))
+        .overlay {
+            Capsule(style: .continuous)
+                .strokeBorder(
+                    SaltAccessiblePalette.borderColor(scheme: scheme, contrast: contrast),
+                    lineWidth: SaltAccessiblePalette.borderWidth(contrast: contrast)
+                )
+        }
+    }
+}
+
+// MARK: - Interactive Security & Auto-Redemption Page (Screen 6)
+
+private struct OnboardingSecuritySetupPageView: View {
+    let step: SaltOnboardingStep
+    let appFont: Font.Design
+    let accentColor: Color
+    let primaryInk: Color
+    let secondaryInk: Color
+    let cardSurface: Color
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+    let securityPrefs: SaltSecurityPreferences
+
+    var body: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Text(step.eyebrow)
+                    .font(.system(.caption, design: appFont).weight(.bold))
+                    .tracking(1.1)
+                    .foregroundStyle(accentColor)
+
+                Text(step.title)
+                    .font(.system(.title2, design: appFont).weight(.bold))
+                    .foregroundStyle(primaryInk)
+                    .multilineTextAlignment(.center)
+
+                Text(step.bodyCopy)
+                    .font(.system(.footnote, design: appFont))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 340)
+            }
+
+            VStack(spacing: 12) {
+                OnboardingToggleCard(
+                    title: "Automatic eCash Redemption",
+                    symbolName: "arrow.triangle.2.circlepath.circle.fill",
+                    description: "Automatically swaps received Cashu eCash tokens into fresh settled satoshis at the issuing mint whenever a data connection is available. While offline, received tokens stay safely encrypted on your device until connectivity returns.",
+                    appFont: appFont,
+                    accentColor: accentColor,
+                    primaryInk: primaryInk,
+                    secondaryInk: secondaryInk,
+                    cardSurface: cardSurface,
+                    scheme: scheme,
+                    contrast: contrast,
+                    isOn: Binding(
+                        get: { securityPrefs.autoRedeemECashWhenOnline },
+                        set: { securityPrefs.autoRedeemECashWhenOnline = $0 }
+                    )
+                )
+
+                OnboardingToggleCard(
+                    title: "Require On-Device Authentication",
+                    symbolName: "faceid",
+                    description: "Requires Face ID, Touch ID, or device passcode before sending, exchanging, writing NFC cards, transferring over Bluetooth, or claiming tokens. Works 100% offline and can be adjusted anytime in Settings.",
+                    appFont: appFont,
+                    accentColor: accentColor,
+                    primaryInk: primaryInk,
+                    secondaryInk: secondaryInk,
+                    cardSurface: cardSurface,
+                    scheme: scheme,
+                    contrast: contrast,
+                    isOn: Binding(
+                        get: { securityPrefs.requireAuthForAllTransactions },
+                        set: { securityPrefs.requireAuthForAllTransactions = $0 }
+                    )
+                )
+            }
+        }
+        .padding(.top, 2)
+    }
+}
+
+private struct OnboardingToggleCard: View {
+    let title: String
+    let symbolName: String
+    let description: String
+    let appFont: Font.Design
+    let accentColor: Color
+    let primaryInk: Color
+    let secondaryInk: Color
+    let cardSurface: Color
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+    @Binding var isOn: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle(isOn: $isOn) {
+                Label(title, systemImage: symbolName)
+                    .font(.system(.subheadline, design: appFont).weight(.semibold))
+                    .foregroundStyle(primaryInk)
+            }
+            .tint(accentColor)
+
+            Text(description)
+                .font(.system(.caption, design: appFont))
+                .foregroundStyle(secondaryInk)
+                .lineSpacing(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(
+                    SaltAccessiblePalette.borderColor(scheme: scheme, contrast: contrast),
+                    lineWidth: SaltAccessiblePalette.borderWidth(contrast: contrast)
+                )
+        }
+    }
+}
+
+// MARK: - Interactive Starting Mode Selection Page (Screen 7)
+
+private struct OnboardingModePickerPageView: View {
+    let step: SaltOnboardingStep
+    let appFont: Font.Design
+    let accentColor: Color
+    let primaryInk: Color
+    let secondaryInk: Color
+    let cardSurface: Color
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+    let reduceMotion: Bool
+    @Binding var selectedMode: SaltExperienceMode
+
+    var body: some View {
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Text(step.eyebrow)
+                    .font(.system(.caption, design: appFont).weight(.bold))
+                    .tracking(1.1)
+                    .foregroundStyle(accentColor)
+
+                Text(step.title)
+                    .font(.system(.title2, design: appFont).weight(.bold))
+                    .foregroundStyle(primaryInk)
+                    .multilineTextAlignment(.center)
+
+                Text(step.bodyCopy)
+                    .font(.system(.footnote, design: appFont))
+                    .foregroundStyle(secondaryInk)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(3)
+                    .frame(maxWidth: 344)
+            }
+
+            VStack(spacing: 10) {
+                ForEach(SaltExperienceMode.allCases) { option in
+                    let isSelected = selectedMode == option
+                    Button {
+                        OrchardMotion.perform(
+                            .selection,
+                            animation: reduceMotion ? .easeInOut(duration: 0.16) : OrchardMotion.snappy
+                        ) {
+                            selectedMode = option
+                        }
+                    } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: option.symbolName)
+                                .font(.title3)
+                                .foregroundStyle(isSelected ? accentColor : secondaryInk)
+                                .frame(width: 28)
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text(option.displayName)
+                                        .font(.system(.subheadline, design: appFont).weight(.bold))
+                                        .foregroundStyle(primaryInk)
+                                    Text(option.badgeLabel)
+                                        .font(.system(.caption2, design: appFont).weight(.bold))
+                                        .foregroundStyle(accentColor)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(accentColor.opacity(0.13), in: Capsule())
+                                }
+
+                                Text(option.subtitle)
+                                    .font(.system(.caption, design: appFont))
+                                    .foregroundStyle(secondaryInk)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Spacer(minLength: 4)
+
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(isSelected ? accentColor : secondaryInk.opacity(0.45))
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(cardSurface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .strokeBorder(
+                                    isSelected
+                                        ? accentColor
+                                        : SaltAccessiblePalette.borderColor(scheme: scheme, contrast: contrast),
+                                    lineWidth: isSelected ? 2.0 : SaltAccessiblePalette.borderWidth(contrast: contrast)
+                                )
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, 2)
+    }
+}
+
+// MARK: - Saptarshi-Style Circular Progress-Ring Button -> Morphing Final Capsule CTA
+
+private struct OnboardingBottomProgressActionView: View {
+    let progress: CGFloat
+    let activeStepIndex: Int
+    let appFont: Font.Design
+    let scheme: ColorScheme
+    let contrast: ColorSchemeContrast
+    let reduceMotion: Bool
+    let accentRGB: SaltRGBColor
+    let primaryInkRGB: SaltRGBColor
+    let onAdvance: () -> Void
+    let onFinish: () -> Void
+
+    var body: some View {
+        let trim = OnboardingInterpolationEngine.ringTrim(at: progress)
+        let expansion = OnboardingInterpolationEngine.finalCTAExpansion(at: progress)
+        let isFinalStep = activeStepIndex >= SaltOnboardingStep.totalSteps - 1
+        let buttonFillRGB = primaryInkRGB
+        let buttonInkRGB = SaltContrastCalculator.bestInk(
+            on: buttonFillRGB,
+            highContrast: contrast == .increased,
+            preferEspresso: scheme == .light
+        )
+
+        GeometryReader { geo in
+            let maxCapsuleWidth = min(geo.size.width, 344)
+            let buttonWidth = OnboardingInterpolationEngine.lerp(54, maxCapsuleWidth, t: expansion)
+            let buttonHeight: CGFloat = 54
+
+            ZStack {
+                // Continuous circular progress ring surrounding the forward arrow button
+                ZStack {
+                    Circle()
+                        .stroke(primaryInkRGB.color.opacity(0.14), lineWidth: 3.0)
+                    Circle()
+                        .trim(from: 0, to: trim)
+                        .stroke(
+                            accentRGB.color,
+                            style: StrokeStyle(lineWidth: 3.25, lineCap: .round)
+                        )
+                        .rotationEffect(.degrees(-90))
+                }
+                .frame(width: 70, height: 70)
+                .scaleEffect(1.0 + expansion * 0.14)
+                .opacity(Double(max(0, 1.0 - expansion * 1.35)))
+                .allowsHitTesting(false)
+
+                Button {
+                    if isFinalStep {
+                        onFinish()
+                    } else {
+                        onAdvance()
+                    }
+                } label: {
+                    ZStack {
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(buttonInkRGB.color)
+                            .opacity(Double(max(0, 1.0 - expansion * 1.8)))
+                            .scaleEffect(OnboardingInterpolationEngine.lerp(1.0, 0.90, t: expansion))
+
+                        Text("Start Exploring (+50 pts)")
+                            .font(.system(.headline, design: appFont).weight(.semibold))
+                            .foregroundStyle(buttonInkRGB.color)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.88)
+                            .opacity(Double(max(0, (expansion - 0.35) / 0.65)))
+                            .scaleEffect(OnboardingInterpolationEngine.lerp(0.92, 1.0, t: expansion))
+                    }
+                    .frame(width: buttonWidth, height: buttonHeight)
+                    .background(buttonFillRGB.color, in: Capsule(style: .continuous))
+                    .overlay {
+                        if contrast == .increased {
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    accentRGB.color,
+                                    lineWidth: 1.5
+                                )
+                        }
+                    }
+                    .shadow(
+                        color: scheme == .dark
+                            ? Color.black.opacity(0.35)
+                            : accentRGB.color.opacity(0.18),
+                        radius: 10,
+                        y: 4
+                    )
+                }
+                .buttonStyle(OnboardingPressButtonStyle(reduceMotion: reduceMotion))
+                .accessibilityLabel(isFinalStep ? "Start Exploring and earn 50 Salt Points" : "Next step")
+                .accessibilityHint(
+                    isFinalStep
+                        ? "Completes onboarding with your chosen security preferences and starting mode."
+                        : "Advances to step \(min(activeStepIndex + 2, SaltOnboardingStep.totalSteps)) of \(SaltOnboardingStep.totalSteps)."
+                )
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(height: 74)
+    }
+}
+
+private struct OnboardingPressButtonStyle: ButtonStyle {
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? 0.96 : 1.0))
+            .opacity(configuration.isPressed ? 0.90 : 1.0)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: configuration.isPressed)
     }
 }

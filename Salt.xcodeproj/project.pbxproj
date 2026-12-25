@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		03487AB71FB63E790EA5073E /* SaltOnboardingFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E49A5E89FB32A62E838BB328 /* SaltOnboardingFlowTests.swift */; };
 		10B803004E9DCC48373E9CD7 /* CashuMintEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5707734AF0951B30222198F4 /* CashuMintEnvironment.swift */; };
 		12AA7C5FAF624F42DA50B393 /* SaltMeshLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AE3DE8AEC434B0A99C078E2 /* SaltMeshLiveActivity.swift */; };
 		203F581D3085C61E255C0CBB /* SaltNFCAuthAndBluetoothTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DDFC43D76E071DA6953CC70 /* SaltNFCAuthAndBluetoothTests.swift */; };
@@ -162,9 +163,11 @@
 		A4666EA83575BA5B05C151AA /* MeshDiagnosticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2BB973097DF5150AE146F6C /* MeshDiagnosticsView.swift */; };
 		B8CFFE2EDD54DEC2BAEF7659 /* SaltWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A4EFCB7DD77544B140B1F2B8 /* SaltWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		BFBABE9C57599D5F756F991E /* SaltSecurityPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D62D53711CF1190A5E9FFB /* SaltSecurityPreferences.swift */; };
+		D727A164190D845ACD1859DB /* SaltOnboardingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA3F744DAB8A3176FD2CD1F2 /* SaltOnboardingModels.swift */; };
 		E239A7C913B636041FF77574 /* OrchardMesh in Frameworks */ = {isa = PBXBuildFile; productRef = 22CA1D76814DE0F516C1D3CA /* OrchardMesh */; };
 		E36F292E975DB687787ECE14 /* BluetoothTransferSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B563EC1551372C0D87F9FC0 /* BluetoothTransferSheet.swift */; };
 		E4B70CED280EB02FF4638DA5 /* SimulatedNFCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07CB12BDD6AE73D8A7CCA2E9 /* SimulatedNFCTransport.swift */; };
+		EA91FDE129727C99A31A1B56 /* SaltOnboardingStageCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C078A3E8757C3F8AC762131 /* SaltOnboardingStageCanvas.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -350,11 +353,14 @@
 		86FF001C27561000006E6295 /* BitcoinBDKAndEntropyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitcoinBDKAndEntropyTests.swift; sourceTree = "<group>"; };
 		8A7E000127560100006E6295 /* EdgeRevealPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeRevealPanel.swift; sourceTree = "<group>"; };
 		9257BABDDBAC487913F6DD29 /* SaltMeshCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltMeshCoordinator.swift; sourceTree = "<group>"; };
+		9C078A3E8757C3F8AC762131 /* SaltOnboardingStageCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltOnboardingStageCanvas.swift; sourceTree = "<group>"; };
 		A2BB973097DF5150AE146F6C /* MeshDiagnosticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeshDiagnosticsView.swift; sourceTree = "<group>"; };
 		A308639303184A0DE01A1FD3 /* SmartCardAPDUTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartCardAPDUTransport.swift; sourceTree = "<group>"; };
 		A4EFCB7DD77544B140B1F2B8 /* SaltWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SaltWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA3F744DAB8A3176FD2CD1F2 /* SaltOnboardingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltOnboardingModels.swift; sourceTree = "<group>"; };
 		BAC447BDD74F5F83B350A5CC /* CashuCDKAndMeshIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CashuCDKAndMeshIntegrationTests.swift; sourceTree = "<group>"; };
 		D4D62D53711CF1190A5E9FFB /* SaltSecurityPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltSecurityPreferences.swift; sourceTree = "<group>"; };
+		E49A5E89FB32A62E838BB328 /* SaltOnboardingFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaltOnboardingFlowTests.swift; sourceTree = "<group>"; };
 		FD8F3EAA37A77F6D20AA6478 /* NFCTransportProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NFCTransportProtocol.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -655,6 +661,7 @@
 				86FF001C27561000006E6295 /* BitcoinBDKAndEntropyTests.swift */,
 				BAC447BDD74F5F83B350A5CC /* CashuCDKAndMeshIntegrationTests.swift */,
 				7DDFC43D76E071DA6953CC70 /* SaltNFCAuthAndBluetoothTests.swift */,
+				E49A5E89FB32A62E838BB328 /* SaltOnboardingFlowTests.swift */,
 			);
 			path = SaltTests;
 			sourceTree = "<group>";
@@ -783,6 +790,8 @@
 			isa = PBXGroup;
 			children = (
 				86FE001327560000006E6295 /* SaltOnboardingView.swift */,
+				BA3F744DAB8A3176FD2CD1F2 /* SaltOnboardingModels.swift */,
+				9C078A3E8757C3F8AC762131 /* SaltOnboardingStageCanvas.swift */,
 			);
 			path = Onboarding;
 			sourceTree = "<group>";
@@ -1122,6 +1131,8 @@
 				6243F4CBCB42D249AE0DF8A3 /* SaltExchangeSecurityCodeCodec.swift in Sources */,
 				BFBABE9C57599D5F756F991E /* SaltSecurityPreferences.swift in Sources */,
 				E36F292E975DB687787ECE14 /* BluetoothTransferSheet.swift in Sources */,
+				D727A164190D845ACD1859DB /* SaltOnboardingModels.swift in Sources */,
+				EA91FDE129727C99A31A1B56 /* SaltOnboardingStageCanvas.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1145,6 +1156,7 @@
 				86FF001D27561000006E6295 /* BitcoinBDKAndEntropyTests.swift in Sources */,
 				62DE5968D545E07ED25F69FD /* CashuCDKAndMeshIntegrationTests.swift in Sources */,
 				203F581D3085C61E255C0CBB /* SaltNFCAuthAndBluetoothTests.swift in Sources */,
+				03487AB71FB63E790EA5073E /* SaltOnboardingFlowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1337,9 +1349,9 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Salt uses Face ID to authorize digital asset transfers, exchanges, NFC card writes, Bluetooth transfers, token claims, and recovery phrase access.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Salt uses Bluetooth Low Energy when you opt into nearby mesh networking to discover peers and relay encrypted packets without internet access.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Salt uses Face ID to authorize digital asset transfers, exchanges, NFC card writes, Bluetooth transfers, token claims, and recovery phrase access.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Salt uses the local network when you opt into nearby mesh networking to exchange encrypted packets with nearby Salt and Orchard peers on the same Wi-Fi network.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -1385,9 +1397,9 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Salt uses NFC to read wallet addresses and payment requests from nearby NFC tags.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Salt uses Face ID to authorize digital asset transfers, exchanges, NFC card writes, Bluetooth transfers, token claims, and recovery phrase access.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Salt uses Bluetooth Low Energy when you opt into nearby mesh networking to discover peers and relay encrypted packets without internet access.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Salt uses the camera to scan QR codes for wallet addresses and payment requests.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Salt uses Face ID to authorize digital asset transfers, exchanges, NFC card writes, Bluetooth transfers, token claims, and recovery phrase access.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Salt uses the local network when you opt into nearby mesh networking to exchange encrypted packets with nearby Salt and Orchard peers on the same Wi-Fi network.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Salt accesses your Photos Library so you can import and archive HDR, Dolby Vision, and native videos for on-device playback and encoding.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
