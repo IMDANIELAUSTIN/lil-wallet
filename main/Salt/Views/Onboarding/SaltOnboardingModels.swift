@@ -291,16 +291,16 @@ enum OnboardingInterpolationEngine: Sendable {
     }
 
     private static let crystalAnchors: [CrystalAnchor] = [
-        // 0: Sal & Salarium — hovering above right pan of Roman balance scale
-        CrystalAnchor(normalizedX: 0.23, normalizedY: -0.05, scale: 1.00, rotationDegrees: 0, arcLift: 0.14, shadowRadius: 8, shadowOffsetY: 16),
+        // 0: Sal & Salarium — hovering visibly above right pan of Roman balance scale
+        CrystalAnchor(normalizedX: 0.23, normalizedY: -0.075, scale: 0.80, rotationDegrees: 0, arcLift: 0.14, shadowRadius: 7, shadowOffsetY: 14),
         // 1: Banking & Treasuries — crowning keystone atop 3-column Treasury portico
-        CrystalAnchor(normalizedX: 0.00, normalizedY: -0.23, scale: 0.90, rotationDegrees: 45, arcLift: 0.12, shadowRadius: 10, shadowOffsetY: 22),
+        CrystalAnchor(normalizedX: 0.00, normalizedY: -0.245, scale: 0.82, rotationDegrees: 45, arcLift: 0.12, shadowRadius: 10, shadowOffsetY: 22),
         // 2: Stocks & ETFs — apex beacon atop ascending equity & ETF growth curve
         CrystalAnchor(normalizedX: 0.25, normalizedY: -0.25, scale: 0.96, rotationDegrees: 90, arcLift: 0.15, shadowRadius: 11, shadowOffsetY: 24),
         // 3: Bitcoin & Stablecoins — neutral gravitational center of 24/7 orbital ring
         CrystalAnchor(normalizedX: 0.00, normalizedY: -0.02, scale: 1.08, rotationDegrees: 135, arcLift: 0.13, shadowRadius: 12, shadowOffsetY: 20),
         // 4: Cashu eCash, NFC & Deeds — embedded cryptographic chip on isometric NFC card
-        CrystalAnchor(normalizedX: -0.11, normalizedY: 0.03, scale: 0.86, rotationDegrees: 180, arcLift: 0.13, shadowRadius: 7, shadowOffsetY: 12),
+        CrystalAnchor(normalizedX: -0.105, normalizedY: 0.015, scale: 0.74, rotationDegrees: 180, arcLift: 0.13, shadowRadius: 6, shadowOffsetY: 10),
         // 5: Security & Auto-Redemption — protected core inside Secure Enclave shield
         CrystalAnchor(normalizedX: 0.00, normalizedY: -0.01, scale: 0.92, rotationDegrees: 225, arcLift: 0.10, shadowRadius: 9, shadowOffsetY: 16),
         // 6: Experience Mode — Harbor compass needle centerpiece

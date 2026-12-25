@@ -16,13 +16,33 @@ struct SaltOnboardingView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var scrolledPageID: Int? = 0
-    @State private var scrollProgress: CGFloat = 0
+    @State private var scrollPosition = ScrollPosition(idType: Int.self)
+    @State private var scrollProgress: CGFloat
     @State private var selectedMode: SaltExperienceMode = .simple
     @State private var securityPrefs = SaltSecurityPreferences.shared
+    private let initialPage: Int
+
+    init(initialPage: Int? = nil) {
+        let resolvedPage: Int = {
+            if let initialPage {
+                return min(max(initialPage, 0), SaltOnboardingStep.totalSteps - 1)
+            }
+            #if DEBUG
+            let args = CommandLine.arguments
+            if let flagIndex = args.firstIndex(of: "-onboardingPage"),
+               flagIndex + 1 < args.count,
+               let parsed = Int(args[flagIndex + 1]) {
+                return min(max(parsed, 0), SaltOnboardingStep.totalSteps - 1)
+            }
+            #endif
+            return 0
+        }()
+        self.initialPage = resolvedPage
+        _scrollProgress = State(initialValue: CGFloat(resolvedPage))
+    }
 
     private var activeStepIndex: Int {
-        if let id = scrolledPageID {
+        if let id = scrollPosition.viewID(type: Int.self) {
             return min(max(id, 0), SaltOnboardingStep.totalSteps - 1)
         }
         return min(max(Int(scrollProgress.rounded()), 0), SaltOnboardingStep.totalSteps - 1)
@@ -77,7 +97,7 @@ struct SaltOnboardingView: View {
                     ZStack(alignment: .top) {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 0) {
-                                ForEach(SaltOnboardingStep.allCases) { step in
+                                ForEach(SaltOnboardingStep.allCases, id: \.rawValue) { step in
                                     let stepStageHeight = OnboardingInterpolationEngine.stageDiameter(
                                         at: CGFloat(step.rawValue),
                                         viewportHeight: proxy.size.height
@@ -93,21 +113,26 @@ struct SaltOnboardingView: View {
                                         securityPrefs: securityPrefs,
                                         selectedMode: $selectedMode
                                     )
-                                    .containerRelativeFrame(.horizontal)
-                                    .id(step.rawValue)
+                                    .frame(width: proxy.size.width)
                                 }
                             }
                             .scrollTargetLayout()
                         }
                         .scrollTargetBehavior(.paging)
-                        .scrollPosition(id: $scrolledPageID)
+                        .scrollPosition($scrollPosition)
                         .onScrollGeometryChange(for: CGFloat.self) { geometry in
                             let pageWidth = geometry.containerSize.width
-                            guard pageWidth > 1 else { return 0 }
+                            guard pageWidth > 1 else { return CGFloat(initialPage) }
                             let raw = (geometry.contentOffset.x + geometry.contentInsets.leading) / pageWidth
                             return OnboardingInterpolationEngine.clampedProgress(raw)
                         } action: { _, newProgress in
                             scrollProgress = newProgress
+                        }
+                        .task {
+                            if initialPage > 0 {
+                                scrollPosition.scrollTo(id: initialPage)
+                                scrollProgress = CGFloat(initialPage)
+                            }
                         }
 
                         SaltOnboardingIllustrationStage(
@@ -145,7 +170,7 @@ struct SaltOnboardingView: View {
             }
         }
         .fontDesign(appFont)
-        .onChange(of: scrolledPageID) { oldValue, newValue in
+        .onChange(of: scrollPosition.viewID(type: Int.self)) { oldValue, newValue in
             if let oldValue, let newValue, oldValue != newValue {
                 OrchardMotion.HapticStyle.selection.fire()
             }
@@ -168,7 +193,7 @@ struct SaltOnboardingView: View {
             ? .easeInOut(duration: 0.2)
             : .spring(duration: 0.48, bounce: 0.08)
         withAnimation(animation) {
-            scrolledPageID = index
+            scrollPosition.scrollTo(id: index)
         }
     }
 
@@ -588,13 +613,17 @@ private struct OnboardingModePickerPageView: View {
                                 .frame(width: 28)
 
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 8) {
+                                HStack(spacing: 6) {
                                     Text(option.displayName)
                                         .font(.system(.subheadline, design: appFont).weight(.bold))
                                         .foregroundStyle(primaryInk)
+                                        .lineLimit(1)
+                                        .layoutPriority(1)
                                     Text(option.badgeLabel)
                                         .font(.system(.caption2, design: appFont).weight(.bold))
                                         .foregroundStyle(accentColor)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.85)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 3)
                                         .background(accentColor.opacity(0.13), in: Capsule())

@@ -252,18 +252,18 @@ struct SaltOnboardingIllustrationStage: View {
                     let x = CGFloat(side) * 0.23 * d
                     var cords = Path()
                     cords.move(to: CGPoint(x: x, y: 0.014 * d))
-                    cords.addLine(to: CGPoint(x: x - 0.075 * d, y: 0.185 * d))
+                    cords.addLine(to: CGPoint(x: x - 0.082 * d, y: 0.215 * d))
                     cords.move(to: CGPoint(x: x, y: 0.014 * d))
-                    cords.addLine(to: CGPoint(x: x + 0.075 * d, y: 0.185 * d))
+                    cords.addLine(to: CGPoint(x: x + 0.082 * d, y: 0.215 * d))
                     beamLayer.stroke(cords, with: .color(brassLight.opacity(0.8)), lineWidth: 1.5)
 
                     // Bowl pan
                     var pan = Path()
-                    pan.move(to: CGPoint(x: x - 0.095 * d, y: 0.185 * d))
-                    pan.addLine(to: CGPoint(x: x + 0.095 * d, y: 0.185 * d))
+                    pan.move(to: CGPoint(x: x - 0.100 * d, y: 0.215 * d))
+                    pan.addLine(to: CGPoint(x: x + 0.100 * d, y: 0.215 * d))
                     pan.addQuadCurve(
-                        to: CGPoint(x: x - 0.095 * d, y: 0.185 * d),
-                        control: CGPoint(x: x, y: 0.255 * d)
+                        to: CGPoint(x: x - 0.100 * d, y: 0.215 * d),
+                        control: CGPoint(x: x, y: 0.285 * d)
                     )
                     pan.closeSubpath()
                     beamLayer.fill(pan, with: .color(brassDeep))
@@ -274,7 +274,7 @@ struct SaltOnboardingIllustrationStage: View {
         // Foreground parallax: Terracotta grain amphora resting in the left pan (1.20x)
         drawTransformedLayer(in: &context, center: center, d: d, stepIndex: 0, progress: progress, parallax: 1.20) { layer in
             let ax = -0.23 * d
-            let ay = -0.015 * d
+            let ay = 0.015 * d
             let bodyRect = CGRect(x: ax - 0.056 * d, y: ay - 0.045 * d, width: 0.112 * d, height: 0.112 * d)
             layer.fill(Path(ellipseIn: bodyRect), with: .color(terracotta))
             // Shaded right half crescent
@@ -310,13 +310,31 @@ struct SaltOnboardingIllustrationStage: View {
 
         // Sky parallax: subtle geometric Treasury note badges (0.60x)
         drawTransformedLayer(in: &context, center: center, d: d, stepIndex: 1, progress: progress, parallax: 0.60) { layer in
-            let leftNote = Path(roundedRect: CGRect(x: -0.38 * d, y: -0.25 * d, width: 0.14 * d, height: 0.085 * d), cornerRadius: 0.018 * d)
-            layer.fill(leftNote, with: .color(stoneLight.opacity(0.28)))
+            let leftRect = CGRect(x: -0.38 * d, y: -0.25 * d, width: 0.14 * d, height: 0.085 * d)
+            let leftNote = Path(roundedRect: leftRect, cornerRadius: 0.018 * d)
+            layer.fill(leftNote, with: .color(stoneLight.opacity(0.24)))
             layer.stroke(leftNote, with: .color(stoneLight.opacity(0.55)), lineWidth: 1.2)
+            layer.fill(
+                Path(roundedRect: CGRect(x: leftRect.minX + 0.024 * d, y: leftRect.minY + 0.026 * d, width: 0.072 * d, height: 0.011 * d), cornerRadius: 0.005 * d),
+                with: .color(stoneMid.opacity(0.55))
+            )
+            layer.fill(
+                Path(roundedRect: CGRect(x: leftRect.minX + 0.024 * d, y: leftRect.minY + 0.050 * d, width: 0.050 * d, height: 0.011 * d), cornerRadius: 0.005 * d),
+                with: .color(stoneMid.opacity(0.35))
+            )
 
-            let rightNote = Path(roundedRect: CGRect(x: 0.24 * d, y: -0.27 * d, width: 0.14 * d, height: 0.085 * d), cornerRadius: 0.018 * d)
-            layer.fill(rightNote, with: .color(bondGold.opacity(0.26)))
+            let rightRect = CGRect(x: 0.24 * d, y: -0.27 * d, width: 0.14 * d, height: 0.085 * d)
+            let rightNote = Path(roundedRect: rightRect, cornerRadius: 0.018 * d)
+            layer.fill(rightNote, with: .color(bondGold.opacity(0.24)))
             layer.stroke(rightNote, with: .color(bondGold.opacity(0.6)), lineWidth: 1.2)
+            layer.fill(
+                Path(roundedRect: CGRect(x: rightRect.minX + 0.024 * d, y: rightRect.minY + 0.026 * d, width: 0.076 * d, height: 0.011 * d), cornerRadius: 0.005 * d),
+                with: .color(bondGold.opacity(0.75))
+            )
+            layer.fill(
+                Path(roundedRect: CGRect(x: rightRect.minX + 0.024 * d, y: rightRect.minY + 0.050 * d, width: 0.048 * d, height: 0.011 * d), cornerRadius: 0.005 * d),
+                with: .color(bondGold.opacity(0.45))
+            )
         }
 
         // Midground: Classical 3-Column Treasury Portico (1.0x)
